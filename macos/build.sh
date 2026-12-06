@@ -30,7 +30,12 @@ cp macos/Windward/Engine/Windward.metal "$APP/Contents/Resources/"
 cp -R macos/Previews "$APP/Contents/Resources/Previews"
 iconutil -c icns macos/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
-# ad-hoc signature so macOS will run a locally built app
-codesign --force --deep --sign - "$APP"
+# Signed with $SIGN_IDENTITY when it's set (CI sets a Developer ID for releases, with the hardened runtime that
+# notarization needs); otherwise an ad-hoc signature, so macOS will run a locally built app
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+else
+  codesign --force --deep --sign - "$APP"
+fi
 echo "Built $APP"
 echo "Open it with:  open \"$APP\"   (it lives in the menu bar; drag it to /Applications to keep it)"

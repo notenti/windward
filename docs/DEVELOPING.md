@@ -1,0 +1,91 @@
+# Developing Windward
+
+Everything here is for working on Windward itself. To just use it, see the [README](../README.md).
+
+## Build it
+
+You need macOS 13 or later and Apple's command line tools (`xcode-select --install`), but not Xcode:
+
+```sh
+git clone https://github.com/notenti/windward.git
+cd windward
+./macos/build.sh
+open dist/Windward.app
+```
+
+You get one universal app for Apple silicon and Intel Macs, signed ad hoc so it runs on the Mac that built it.
+
+## Releasing
+
+Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI builds the app, stamps the version into it, and publishes a GitHub release with `Windward.zip` and the notes in `.github/release-notes.md`. The site's download button always points at the latest release.
+
+### Signing and notarizing
+
+Without any setup, releases are signed ad hoc and people have to approve Windward in **Privacy & Security** the first time they open it (the README explains how). With an Apple Developer Program membership, add these repository secrets (**Settings › Secrets and variables › Actions**) and CI signs releases with your Developer ID and notarizes them, so they open with no warning:
+
+| Secret | What it is |
+|---|---|
+| `MACOS_CERT_P12` | your **Developer ID Application** certificate and its private key, exported from Keychain Access as a .p12, then base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `MACOS_CERT_PASSWORD` | the password you gave the .p12 |
+| `MACOS_SIGN_IDENTITY` | the certificate's name, e.g. `Developer ID Application: Your Name (TEAMID)` |
+| `APPSTORE_API_KEY_P8` | an App Store Connect API key's .p8 file, its whole text (**Users and Access › Integrations**, Developer access) |
+| `APPSTORE_API_KEY_ID` | that key's ID |
+| `APPSTORE_API_ISSUER_ID` | the Issuer ID shown above the keys |
+
+Once a notarized release is out, the Gatekeeper steps under **Install** in the README and in `.github/release-notes.md` can go.
+
+## The beaches' map data
+
+To refresh the map data or add a beach, edit `tools/beaches.json` and run the two scripts. They're [uv](https://docs.astral.sh/uv/) scripts, and the repo pins uv with [Hermit](https://cashapp.github.io/hermit/), so activating the environment is all the setup there is:
+
+```sh
+. bin/activate-hermit                 # puts the repo's pinned uv on your PATH (it downloads on first use)
+tools/fetch_osm.py osm/               # download OpenStreetMap features around each beach (Overpass API)
+tools/build_sites.py osm/             # rebuild macos/Windward/Data/sites.json
+```
+
+## Weather
+
+Weather is drawn before the time-of-day light, so fog turns orange at sunset, and lighthouse beams and windows glow through it at night. You can also pin a weather from the menu.
+
+## How it works
+
+* **A seed is a beach.** The shoreline, rocks, villages, trees, props, boats and wildlife all come from one seeded random sequence, kept separate from the light and weather, so a beach looks the same at every hour and in every weather. The generator keeps to exact arithmetic (`Engine/Numbers.swift`), so a seed gives the same beach on every Mac.
+* **Sharp pixels at any size.** Art is drawn on a grid of screen ÷ pixel-size pixels and enlarged by a whole number, centred. Rocks, water depth and surf grow with the canvas, while people and boats keep their pixel size, so a bigger screen shows more coast rather than bigger blocks.
+* **Everything has its own space.** Whatever stays put or wanders a little (a moored boat, a swimmer, a turtle, a seal) gets a spot where everything it can reach is clear. Whatever crosses the whole scene (a boat under way, a whale and her calf, a dolphin pod, a beach walker) gets a course of its own, worked out once for the beach, that swings out around everything already there and every course before it, so courses never cross, whatever the speeds (`Engine/SceneSpace.swift`). Cars and strollers move on the real roads and footpaths, and only one at a time goes through any place where two of them could touch (`Engine/SceneTraffic.swift`).
+* **Seven times of day, blended.** Each time of day (blue hour, sunrise, morning, midday, golden hour, sunset, night) has its own light for the sun and for the shade. As the hours pass the wallpaper blends between them, and builds the next one in the background before it's needed. Everything that casts a shadow is recorded with its height, so the shadows are redrawn for wherever the sun is, a few milliseconds each time it moves.
+
+To see a beach without running the app, `tools/snapshot/run.sh` renders a frame of any coast with the app's own engine:
+
+```sh
+tools/snapshot/run.sh --coast waikiki --hour 16.5 --out waikiki.png
+tools/snapshot/run.sh --coast pipeline --seed 12 --weather storm --hour 15 --scale 2 --out storm.png
+tools/snapshot/run.sh --coast hanauma --hours 15:19:0.25 --out frames/      # a run of hours, one PNG each
+tools/snapshot/run.sh --coast kaanapali --date 2026-12-24 --hour 22 --out moon.png # another day (a full moon)
+```
+
+`tools/physics/run.sh` checks that nothing solid ever passes through anything else: it builds every coast, runs ten minutes of each while the beach fills and empties, and reports any pixel where two things were drawn over each other (or one over a pier, the land, or something on the sand), and anyone stuck in traffic. With `--hours` it runs part of a real day at the real pace and also counts anyone who appeared or vanished on the spot instead of walking:
+
+```sh
+tools/physics/run.sh                                            # every coast, seeds 1–3
+tools/physics/run.sh --coasts waikiki,napili --seeds 1-8 --size 432x280
+tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real morning: the beach filling up
+```
+
+## Repository
+
+| | |
+|---|---|
+| `macos/Windward/main.swift` | the app: menu bar, settings, the wallpaper windows and the frame timer |
+| `macos/Windward/Engine/` | the engine: `Scene*.swift` builds a beach and moves what's in it, `Live.swift` runs its day, `Engine.swift` drives a display and the GPU, and `Windward.metal` draws the pixels |
+| `macos/Windward/Data/` | `coasts.json` (the coasts, times of day and weather) and `sites.json` (the real beaches' maps) |
+| `macos/build.sh`, `macos/Info.plist`, `macos/AppIcon.iconset` | the build |
+| `tools/icon/` | draws the app icon and `site/icon.png` from a frame of Lanikai (`tools/icon/run.sh`) |
+| `tools/beaches.json`, `tools/fetch_osm.py`, `tools/build_sites.py` | the real beaches' OpenStreetMap data (uv scripts) |
+| `bin/` | [Hermit](https://cashapp.github.io/hermit/): the repo's pinned tools (uv) |
+| `tools/snapshot/` | renders a frame of a coast to a PNG |
+| `tools/physics/` | checks that nothing passes through anything else |
+| `docs/` | the README's pictures (`windward.gif`, from `tools/snapshot/`) and this file |
+| `tools/islands.py` | draws the islands' coastlines for the beach map, from OpenStreetMap |
+| `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
+| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are cut from `docs/hawaii.png`; `npm run deploy` (`cloudflare.config.ts`) puts it on Cloudflare |

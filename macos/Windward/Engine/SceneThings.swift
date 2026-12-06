@@ -394,8 +394,13 @@ extension Scene {
             }
             // the paint: lines between lanes going the same way, a double yellow down the middle of a two-way road
             if major {
-                let dashes = oneWay ? (1..<max(1, offs.count)).map { (Double($0) - Double(offs.count) / 2) * laneW }
-                    : (1..<max(1, offs.count)).flatMap { [Double($0) * laneW, -Double($0) * laneW] }
+                // spelled out with types: as one ternary the compiler gave up type-checking it
+                let gaps: Range<Int> = 1..<max(1, offs.count), half = Double(offs.count) / 2
+                var dashes: [Double] = []
+                for i in gaps {
+                    let g = Double(i)
+                    if oneWay { dashes.append((g - half) * laneW) } else { dashes.append(g * laneW); dashes.append(-g * laneW) }
+                }
                 walkLine(rd.pts) { x, y, nx, ny, a in
                     if !oneWay { paint(x + nx * 0.6, y + ny * 0.6, RGB(236, 196, 64)); paint(x - nx * 0.6, y - ny * 0.6, RGB(236, 196, 64)) }
                     for sg in [-1.0, 1.0] { paint(x + nx * sg * (rd.w / 2 - 1.2), y + ny * sg * (rd.w / 2 - 1.2), RGB(226, 226, 220)) }

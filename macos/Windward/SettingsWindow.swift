@@ -178,7 +178,7 @@ final class WelcomeViewController: NSViewController {
 
     override func loadView() {
         let width: CGFloat = 280
-        let title = NSTextField(labelWithString: "Your shore is on the desktop")
+        let title = NSTextField(labelWithString: "Your beach is on the desktop")
         title.font = .systemFont(ofSize: NSFont.systemFontSize + 2, weight: .semibold)
         var views: [NSView] = [title]
         let today = place.map { NSTextField(labelWithString: "Today: " + $0) }
@@ -188,7 +188,7 @@ final class WelcomeViewController: NSViewController {
             today.lineBreakMode = .byTruncatingTail
             views.append(today)
         }
-        let body = NSTextField(wrappingLabelWithString: "Windward lives here in the menu bar. Click the waves to pick a coast, change the weather or watch a whole day go by. A new beach arrives every morning.")
+        let body = NSTextField(wrappingLabelWithString: "Windward lives here in the menu bar. Click the waves to pick a beach, change the weather or play a whole day in a few minutes. Unless you pick one, a new beach arrives every morning.")
         body.preferredMaxLayoutWidth = width
         views.append(body)
 
@@ -196,7 +196,7 @@ final class WelcomeViewController: NSViewController {
         login.state = LoginItem.isOn ? .on : .off
         login.target = self; login.action = #selector(toggleLogin)
         login.controlSize = .small
-        let loginLabel = NSTextField(labelWithString: "Open at Login")
+        let loginLabel = NSTextField(labelWithString: "Open Windward at login")
         // the switch says what it's for itself, or VoiceOver reads it as just "switch, off"
         login.setAccessibilityLabel("Open Windward at login")
         let spacer = NSView()

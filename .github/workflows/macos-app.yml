@@ -5,6 +5,9 @@ on:
     branches: [main]
     tags: ["v*"]
     paths: ["macos/**", ".github/workflows/macos-app.yml"]
+  # build a pull request that touches the app, so a broken build shows before it reaches main
+  pull_request:
+    paths: ["macos/**", ".github/workflows/macos-app.yml"]
   workflow_dispatch:
     inputs:
       release:
@@ -23,6 +26,28 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # With the Apple Developer secrets (see docs/DEVELOPING.md) the app is signed with a Developer ID;
+      # without them it's signed ad hoc, as before
+      - name: Import the signing certificate
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          if [ -z "$CERT_P12" ]; then echo "No signing certificate, so the app is signed ad hoc."; exit 0; fi
+          kc="$RUNNER_TEMP/signing.keychain-db"; pw=$(uuidgen)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          # Apple's Developer ID intermediate, so the certificate's chain is complete and codesign accepts it
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
       - name: Build Windward.app
         env:
           # the version shown in the app's menu and About panel: the release being made, if any
@@ -36,6 +61,22 @@ jobs:
           ls -la "dist/Windward.app/Contents/Resources" "dist/Windward.app/Contents/Resources/Data"
       - name: Zip
         run: cd dist && ditto -c -k --keepParent "Windward.app" "Windward.zip"
+      # a signed release build goes to Apple to be notarized, and the ticket is stapled to the app,
+      # so it opens without Gatekeeper's warning
+      - name: Notarize
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release != '' }}
+        env:
+          API_KEY: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          if [ -z "${SIGN_IDENTITY:-}" ] || [ -z "$API_KEY" ]; then echo "Not signed with a Developer ID, so not notarized."; exit 0; fi
+          echo "$API_KEY" > "$RUNNER_TEMP/key.p8"
+          xcrun notarytool submit dist/Windward.zip --key "$RUNNER_TEMP/key.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --wait
+          rm "$RUNNER_TEMP/key.p8"
+          xcrun stapler staple dist/Windward.app
+          rm dist/Windward.zip
+          cd dist && ditto -c -k --keepParent "Windward.app" "Windward.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Windward-app-${{ matrix.os }}
