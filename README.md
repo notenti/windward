@@ -156,4 +156,5 @@ tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real
 | `tools/physics/` | checks that nothing passes through anything else |
 | `docs/` | the images and videos in this README |
 | `tools/islands.py` | draws the islands' coastlines for the Coast menu's map, from OpenStreetMap |
+| `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
 | `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are cut from `docs/hawaii.png`; `npm run deploy` (`cloudflare.config.ts`) puts it on Cloudflare |
