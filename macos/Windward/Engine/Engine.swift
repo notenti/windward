@@ -160,7 +160,7 @@ final class Engine: @unchecked Sendable {
     // MARK: - GPU buffers
 
     /// Shared with the scene for the current place: shader inputs, sprite layers, fireworks, palm poses, rain.
-    private var uniforms: MTLBuffer?, layerBufs: [MTLBuffer] = [], fireworksBuf: MTLBuffer?, palmPoses: MTLBuffer?, rainRecords: MTLBuffer?, rainLayer: MTLBuffer?
+    private var uniforms: MTLBuffer?, layerBufs: [MTLBuffer] = [], shadeBuf: MTLBuffer?, fireworksBuf: MTLBuffer?, palmPoses: MTLBuffer?, rainRecords: MTLBuffer?, rainLayer: MTLBuffer?
     private var gp: GPUFrame?
     private var fireworksUsed = false, rainLastFrame = false
     private static let rainCapacity = 65_536
@@ -183,11 +183,14 @@ final class Engine: @unchecked Sendable {
         }
         uniforms = buf(sh.uniformCount * 4)
         layerBufs = (0..<6).compactMap { _ in buf(bytes) }
+        shadeBuf = buf(bytes)
         fireworksBuf = buf(bytes); palmPoses = buf(sh.palmCount); rainRecords = buf(Engine.rainCapacity * 16); rainLayer = buf(bytes)
         fireworksUsed = false; rainLastFrame = false; keys = [:]
-        guard let u = uniforms, layerBufs.count == 6, let pp = palmPoses, let rr = rainRecords else { gp = nil; return }
+        guard let u = uniforms, layerBufs.count == 6, let sb = shadeBuf, let pp = palmPoses, let rr = rainRecords else { gp = nil; return }
         let L = layerBufs.map { SpriteLayer($0.contents().assumingMemoryBound(to: UInt32.self), count: n) }
-        gp = GPUFrame(U: u.contents().assumingMemoryBound(to: Float.self), towels: L[0], under: L[1], mid: L[2], top: L[3], rain: L[4], lights: L[5],
+        let shade = SpriteLayer(sb.contents().assumingMemoryBound(to: UInt32.self), count: n)
+        for l in L { l.shade = shade }
+        gp = GPUFrame(U: u.contents().assumingMemoryBound(to: Float.self), towels: L[0], under: L[1], mid: L[2], top: L[3], rain: L[4], lights: L[5], shade: shade,
                       palms: pp.contents().assumingMemoryBound(to: UInt8.self), palmCapacity: sh.palmCount,
                       rainRecords: rr.contents().assumingMemoryBound(to: Float.self), rainCapacity: Engine.rainCapacity)
     }
@@ -258,6 +261,7 @@ final class Engine: @unchecked Sendable {
         enc.setBuffer(f, offset: 0, index: 21)
         enc.setBuffer(palmPoses, offset: 0, index: 26)
         enc.setBuffer(rl, offset: 0, index: 27)
+        enc.setBuffer(shadeBuf, offset: 0, index: 29)
         enc.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
         enc.endEncoding()
         // `defaults write app.windward.wallpaper debugSnapshot /path/to.png` saves the next frame as drawn

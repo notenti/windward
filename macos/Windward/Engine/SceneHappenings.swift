@@ -1086,14 +1086,14 @@ final class Heli: Happening {
 
     override func drawAir(_ t: Double, _ pen: Pens) {
         let u = (b - a) / L, p = a + u * min(L, since * v), side = P2(-u.y, u.x)
-        // its shadow, well off to one side on the ground below
-        let sv = h.now.sv, sh = p + P2(sv.x * 14 + 10, sv.y * 14 + 34)
+        // its shadow on the ground below, as far off as it flies high
+        let sv = h.now.sv, sh = p + P2(sv.x * Scene.ALT.heli, sv.y * Scene.ALT.heli)
         func shape(_ o: P2, _ col: (Double) -> RGB, _ alpha: Double) {
             for k in -2...2 { for w in -1...1 where abs(k) + abs(w) < 3 { pen.plot(o.x + u.x * Double(k) + side.x * Double(w), o.y + u.y * Double(k) + side.y * Double(w), col(Double(k)), alpha) } }
             for k in 3...7 { pen.plot(o.x - u.x * Double(k), o.y - u.y * Double(k), col(-9), alpha) }
             pen.plot(o.x - u.x * 7 + side.x, o.y - u.y * 7 + side.y, col(-9), alpha)
         }
-        shape(sh, { _ in Colour.SHADOW }, 0.22)
+        shape(sh, { _ in Colour.SHADOW }, Scene.airShade(Scene.ALT.heli))
         shape(p, { k in k >= 2 ? RGB(70, 96, 120) : k <= -9 ? Colour.mix(self.body, Colour.BLACK, 0.3) : self.body }, 1)
         // the rotor, a blur going round
         let ang = t * 23

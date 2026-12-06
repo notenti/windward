@@ -10,6 +10,8 @@ final class Palm {
     var fr: [Frond]
     var ph, h: Double
     var cache: [Int: ([Int], [UInt32])] = [:]
+    /// each pose's shadow for a sun (see palmShadow), kept while the sun stays where it is
+    var shadeFor = "", shades: [Int: [(Int32, Float)]] = [:]
     init(x: Double, y: Double, fr: [Frond], ph: Double, h: Double) { self.x = x; self.y = y; self.fr = fr; self.ph = ph; self.h = h }
 }
 
@@ -258,16 +260,13 @@ extension Scene {
             stableSortByY(&items)
             for it in items { plantTree(it.0, it.1, it.2) }
         }
-        // palm shadows
+        // palm shadows: the trunk's is fixed; the crown's sways with it, so it's drawn each frame (palmShadow).
+        // The crown still stands up there, catching the shadows of taller things.
         for pl in palms {
-            // the trunk, then the crown at the top of it
             let K = pl.h * 2.2
             cast(pl.x, pl.y, 0, K, 1)
-            var seen = Set<Int>()
             palmPixels(pl, 0) { x, y, _, _, _, _ in
-                let key = Int(y) * W + Int(x)
-                if seen.contains(key) { return }
-                seen.insert(key); cast(x, y, K * 0.92, K, 1)
+                if inB(x, y) { let i = Int(y) * W + Int(x); if Float(K) > floatH[i] { floatH[i] = Float(K) } }
             }
         }
     }

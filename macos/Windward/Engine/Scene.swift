@@ -87,6 +87,8 @@ final class Scene {
     /// everything that casts a shadow, and how high whatever stands on each pixel reaches (in units of SV)
     var casters: [Caster] = [], topH: [Float] = [], floatH: [Float] = []
     var amt = 0.0
+    /// the sun's shadow vector this frame (set as a frame starts)
+    var liveSV = RGB(0, 0, 0)
     var boats: [Boat] = []
     var villaLights: [SceneLight] = []
     var lanes: [PathLine] = [], walkways: [PathLine] = []

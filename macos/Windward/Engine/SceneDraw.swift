@@ -10,11 +10,24 @@ final class SpriteLayer {
     let buf: UnsafeMutablePointer<UInt32>
     let count: Int
     private(set) var dirty: [Int32] = []
+    /// where shadows drawn into this layer go instead (see deepen)
+    var shade: SpriteLayer? = nil
     init(_ buf: UnsafeMutablePointer<UInt32>, count: Int) { self.buf = buf; self.count = count }
     func clear() { for i in dirty { buf[Int(i)] = 0 }; dirty.removeAll(keepingCapacity: true) }
     @inline(__always) func set(_ i: Int, _ v: UInt32) { if buf[i] == 0 { dirty.append(Int32(i)) }; buf[i] = v }
+    /// For the shade layer: how deep in shadow pixel i is this frame (0–255), as deep as the deepest shadow
+    /// laid on it. The shader lights it with the sky, as it does the fixed shadows, so every shadow looks alike.
+    @inline(__always) func deepen(_ i: Int, _ s: Double) {
+        let v = UInt32(Colour.clamp(Num.round(s * 255), 0, 255))
+        if v == 0 { return }
+        if buf[i] == 0 { dirty.append(Int32(i)) }
+        if v > buf[i] { buf[i] = v }
+    }
     /// lay colour c over what the layer holds at i with opacity a, as plot() mixes it over the frame
     @inline(__always) func put(_ i: Int, _ c: RGB, _ a: Double) {
+        // a shadow (anything drawn in SHADOW) goes into the shade layer: a quarter-opaque overlay was about as
+        // dark as three-quarters of a fixed shadow
+        if c == Colour.SHADOW, let sh = shade { sh.deepen(i, min(1, a * 3)); return }
         if a >= 1 { set(i, Colour.pack(c)); return }
         let p = buf[i], ia = 1 - a
         if p == 0 { dirty.append(Int32(i)) }
@@ -30,9 +43,11 @@ final class SpriteLayer {
 struct GPUFrame {
     var U: UnsafeMutablePointer<Float>
     var towels, under, mid, top, rain, lights: SpriteLayer
+    /// the shadows of things that move: palm crowns as they sway, people, cars, birds and whatever's in the air
+    var shade: SpriteLayer
     var palms: UnsafeMutablePointer<UInt8>, palmCapacity: Int
     var rainRecords: UnsafeMutablePointer<Float>, rainCapacity: Int
-    var layers: [SpriteLayer] { [towels, under, mid, top, rain, lights] }
+    var layers: [SpriteLayer] { [towels, under, mid, top, rain, lights, shade] }
 }
 
 /// The live wallpaper's inputs to a frame (from LiveScene.frame).
@@ -139,9 +154,21 @@ extension Scene {
     }
 
     /// Draw the moving things of the frame at animation time t (seconds) into gp, and fill its shader inputs.
+    /// How high things in the air fly, in the units shadows are measured in (a palm is about 3 to 5): a
+    /// shadow falls that many times the sun's shadow vector away from what casts it.
+    static let ALT = (bird: 6.0, soar: 13.0, kite: 7.0, chute: 12.0, heli: 16.0)
+    /// how dark the shadow of something that high is (as a SHADOW overlay's opacity): the higher, the paler
+    static func airShade(_ alt: Double) -> Double { 0.26 * (1 - min(0.55, alt / 30)) }
+    /// a small blot of shadow on the ground under something alt high at (x, y), `spread` pixels across
+    func airShadow(_ x: Double, _ y: Double, _ alt: Double, spread: Int = 2, _ put: (Double, Double, Double) -> Void) {
+        let sv = liveSV, sx = Num.round(x + sv.x * alt), sy = Num.round(y + sv.y * alt), a = Scene.airShade(alt)
+        for dx in -(spread / 2)...((spread - 1) / 2) { put(sx + Double(dx), sy, a); if spread > 2 { put(sx + Double(dx), sy + 1, a) } }
+    }
+
     func draw(_ t: Double, _ live: LiveInputs, _ gp: GPUFrame) {
         let Wd = Double(W), Hd = Double(H), WHITE = Colour.WHITE, BLACK = Colour.BLACK, SHADOW = Colour.SHADOW, U = gp.U
         let AMT = live.amt, SVd = live.sv, WSH = live.wshade
+        liveSV = SVd
         let night = live.lights > 0.8, lightsOn = live.lights > 0.35
         // things that happen now and then (SceneEvents), and the weather they bring (a squall passing over)
         if happenings == nil && opts.live && !towelsLive.isEmpty { happenings = Happenings(self) }
@@ -837,7 +864,7 @@ extension Scene {
                     let yy = ky + Double(a * a) * 0.18
                     plot(kx + Double(a), yy, abs(a) > 2 ? b.c1 : Colour.mix(b.c1, WHITE, 0.3)); plot(kx + Double(a), yy - 1, Colour.mix(b.c1, BLACK, 0.2))
                 }
-                plot(kx + SVd.x * 8, ky + SVd.y * 8 + 22, SHADOW, 0.2)
+                airShadow(kx, ky, Scene.ALT.kite) { plot($0, $1, SHADOW, $2) }
                 who = rider
             default: break
             }
@@ -1039,6 +1066,8 @@ extension Scene {
         LAY = gp.top
         for p in 0..<palms.count {
             let st = Int(Num.round(sin(t * 1.1 + palms[p].ph) * 3)) + 3
+            // its crown's shadow, swaying with it
+            for (i, s) in palmShadow(palms[p], st, SVd) { gp.shade.deepen(Int(i), Double(s)) }
             if p < gp.palmCapacity { gp.palms[p] = UInt8(st) }
             else {
                 let (ids, cols) = palmSprite(palms[p], st)
@@ -1054,7 +1083,8 @@ extension Scene {
                 let x = ch.x0 + ch.drift * f * 20 + sin(t * 0.3 + ch.ph) * 2, y = -6 + f * Hd * 0.7
                 for a in -4...4 { for r in 0..<2 { plot(x + Double(a), y + Double(r) + Double(abs(a)) * 0.1, (a + 4) % 3 == 0 ? ch.c[1] : ch.c[0]) } }
                 for j in 1..<4 { let J = Double(j); plot(x - 3 + J * 0.8, y + 2 + J, RGB(220, 220, 220), 0.4); plot(x + 3 - J * 0.8, y + 2 + J, RGB(220, 220, 220), 0.4) }
-                plot(x, y + 6, RGB(30, 30, 34)); plot(x + SVd.x * 10, y + SVd.y * 10 + 40, SHADOW, 0.2)
+                plot(x, y + 6, RGB(30, 30, 34))
+                airShadow(x, y, Scene.ALT.chute, spread: 4) { plot($0, $1, SHADOW, $2) }
             }
         }
         for k in kites where !night {
@@ -1065,7 +1095,7 @@ extension Scene {
             for j in 1..<10 { plot(k.x + (kx - k.x) * Double(j) / 10, k.y + (ky - k.y) * Double(j) / 10, RGB(240, 240, 240), 0.5) }
             plot(kx, ky - 1, k.c[0]); plot(kx - 1, ky, k.c[0]); plot(kx + 1, ky, k.c[1]); plot(kx, ky + 1, k.c[1]); plot(kx, ky, k.c[0])
             for j in 2..<6 { plot(kx + sin(t * 4 + Double(j)) * 1, ky + Double(j), j % 2 != 0 ? k.c[0] : k.c[1]) }
-            plot(kx + SVd.x * 6, ky + SVd.y * 6 + 10, SHADOW, 0.25)
+            airShadow(kx, ky, Scene.ALT.kite * 0.8) { plot($0, $1, SHADOW, $2) }
         }
         // seabirds: the ʻiwa soar, turning slow circles and only now and then beating their wings; terns flap
         // steadily. Each faces the way it's going, and its shadow falls on the sand or the sea below. At night they roost.
@@ -1089,8 +1119,11 @@ extension Scene {
             }
             let px = birdLooks.pixels(bd.kind, heading: atan2(vy, vx), beat: t * shape.beat + bd.ph, flap: flap,
                                       bank: bank, fan: bd.circle ? 1 : 0.3)
-            let cx = Num.round(x), cy = Num.round(y), sx = Num.round(x + SVd.x * 3 + 8), sy = Num.round(y + SVd.y * 3 + 12)
-            for (dx, dy, _) in px { plot(sx + Double(dx), sy + Double(dy), SHADOW, 0.16) }
+            // how high it flies: the soaring ones high, the rest skimming lower, each its own height
+            let alt = bd.circle ? Scene.ALT.soar * (0.75 + 0.5 * Num.mod(bd.ph, 1)) : Scene.ALT.bird * (0.6 + 0.8 * Num.mod(bd.ph * 3.7, 1))
+            let cx = Num.round(x), cy = Num.round(y), sx = Num.round(x + SVd.x * alt), sy = Num.round(y + SVd.y * alt)
+            let sa = Scene.airShade(alt)
+            for (dx, dy, _) in px { plot(sx + Double(dx), sy + Double(dy), SHADOW, sa) }
             let look = birdLook(bd.kind)
             for (dx, dy, part) in px { plot(cx + Double(dx), cy + Double(dy), look[part.rawValue]) }
         }

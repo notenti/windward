@@ -76,7 +76,8 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
                                device const uint*   palmAtlas [[buffer(25)]],
                                device const uchar*  palmPose  [[buffer(26)]],
                                device const uint*   LrainGPU  [[buffer(27)]],
-                               device const uint*   lmap      [[buffer(28)]])
+                               device const uint*   lmap      [[buffer(28)]],
+                               device const uint*   Lshade    [[buffer(29)]])
 {
     const int W = int(U[U_W]), H = int(U[U_H]);
     const int x = int(gid.x), y = int(gid.y);
@@ -191,7 +192,6 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
     if (Lunder[i]) sheen *= 1.0 - 0.7 * float(Lunder[i] >> 24) / 255.0;
     if (overS[i] || Lmid[i] || canopy[i] || Ltop[i]) sheen = 0.0;
     if (overS[i] || canopy[i]) shadowK = 0.0;
-    shadowK *= (1.0 - float(Lmid[i] >> 24) / 255.0) * (1.0 - float(Ltop[i] >> 24) / 255.0);
     if (overS[i]) c = unpackc(overS[i]);
     c = over(c, Lmid[i]);
     if (canopy[i]) c = unpackc(canopy[i]);
@@ -204,6 +204,9 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
         const uint col = palmAtlas[inf[4] + uint(palmPose[p]) * uint(bw * bh) + uint(py * bw + px)];
         if (col) { c = unpackc(col); sheen = 0.0; shadowK = 0.0; }
     }
+    // the shadows of things that move, which fall on roofs and crowns too; nothing that's on top is in shadow
+    shadowK = max(shadowK, float(Lshade[i]) / 255.0);
+    shadowK *= (1.0 - float(Lmid[i] >> 24) / 255.0) * (1.0 - float(Ltop[i] >> 24) / 255.0);
     c = over(c, Ltop[i]);
 
     // --- clouds, their shadows and fog, in 2×2 blocks ---
@@ -258,7 +261,12 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
         const float gr = U[U_grey], dk = U[U_dark];
         if (gr != 0.0) { const float l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; c += (l - c) * gr; }
         const float3 lit = c * dk * float3(U[U_m0], U[U_m1], U[U_m2]) + float3(U[U_a0], U[U_a1], U[U_a2]);
-        const float3 sky = c * dk * float3(U[U_sm0], U[U_sm1], U[U_sm2]) + float3(U[U_sa0], U[U_sa1], U[U_sa2]);
+        // in shadow, a darker shade of what's there rather than a blue one: the sky's light keeps only a little
+        // of its blue, and the colour stays as rich as the ground's own
+        const float3 sm = float3(U[U_sm0], U[U_sm1], U[U_sm2]), smk = mix(float3(dot(sm, float3(0.3, 0.59, 0.11))), sm, 0.4);
+        float3 sky = c * dk * smk + float3(U[U_sa0], U[U_sa1], U[U_sa2]) * 0.4;
+        const float sl = dot(sky, float3(0.3, 0.59, 0.11));
+        sky = sl + (sky - sl) * 1.15;
         c = floor(clamp(lit + (sky - lit) * sk, 0.0, 255.0));
     }
     // a low sun catches the edges of roofs and trees that face it
