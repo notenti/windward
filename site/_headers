@@ -1,10 +1,6 @@
-# Cloudflare headers. The beach clips and previews only change when tools/site/build.sh runs again,
-# so browsers can keep them a day and revalidate; the page itself is always checked.
-/worlds/*
+# Cloudflare headers. The beach pictures change only when they're cut again from docs/hawaii.png, so browsers can
+# keep them a day and revalidate; the page itself is always checked.
+/beaches/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/previews/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/islands.json
-  Cache-Control: public, max-age=86400
 /
   Cache-Control: public, max-age=0, must-revalidate

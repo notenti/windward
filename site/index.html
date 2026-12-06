@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Windward · Hawaiian beaches for your Mac</title>
-<meta name="description" content="Windward is a live pixel-art wallpaper for your Mac: Hawaiian beaches that fill up by lunch, light up at dusk and set off fireworks on Friday nights.">
+<title>Windward · a living beach for your Mac</title>
+<meta name="description" content="Windward is a live pixel-art wallpaper for your Mac: real Hawaiian beaches where the tide comes in, the sand fills up by lunch and the lights come on at dusk.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Windward">
 <meta property="og:description" content="A day at a Hawaiian beach, in pixels, as your Mac wallpaper.">
@@ -15,675 +15,131 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://windward.day/og.png">
 <link rel="canonical" href="https://windward.day/">
-<meta name="theme-color" content="#0b2f55">
+<meta name="theme-color" content="#13498a">
 <link rel="icon" href="icon.png">
+<link rel="preload" as="image" href="beaches/waikiki.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Pixelify+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
+/* One beach, full screen, as the app draws it (beaches/*.png: stills cut from docs/hawaii.png at the art's own
+   size, scaled up crisply). They're pictures, not the app, so nothing here has to keep up with it. */
 :root{
-  --ink:#fbf6ea; --ink-dim:rgba(251,246,234,.72); --ink-faint:rgba(251,246,234,.45);
-  --night:#071a30; --glass:rgba(6,22,40,.42); --glass-hi:rgba(6,22,40,.62); --hair:rgba(251,246,234,.16);
-  --sun:#ffc96b; --reef:#59d3c4; --coral:#ff8a65;
-  --serif:"Newsreader",Georgia,serif; --sans:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,sans-serif; --pixel:"Pixelify Sans",ui-monospace,monospace;
-  --gutter:clamp(16px,4.4vw,64px);
+  --ink:#fffaf0; --ink-dim:rgba(255,250,240,.8); --sea:#0d3566; --cream:#fdf3dc; --edge:#1b2a3a;
+  --pixel:"Pixelify Sans",ui-monospace,monospace; --sans:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,sans-serif;
+  --gutter:clamp(20px,5vw,72px);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+html,body{height:100%;background:var(--sea);color:var(--ink);overflow:hidden;font-family:var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
 
-/* ---------- the map ---------- */
-#map{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;cursor:grab;touch-action:none}
-#map.drag{cursor:grabbing}
-.vignette{position:fixed;inset:0;pointer-events:none;
-  background:radial-gradient(120% 90% at 60% 40%,transparent 55%,rgba(3,12,24,.45) 100%),
-             linear-gradient(to top,rgba(3,12,24,.55),transparent 38%)}
-#labels,#pins{position:fixed;inset:0;pointer-events:none}
-.isle{position:absolute;transform:translate(-50%,-50%);font:400 clamp(13px,1.1vw,16px)/1 var(--pixel);letter-spacing:.04em;
-  color:rgba(255,252,240,.82);text-shadow:0 1px 0 rgba(0,0,0,.35),0 0 14px rgba(0,20,40,.5);white-space:nowrap;transition:opacity .4s}
-.isle.big{font-size:clamp(15px,1.35vw,19px)}
+/* the beach: two layers, so one can fade in over the other */
+.beach{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;image-rendering:pixelated;image-rendering:crisp-edges;transition:opacity 1.2s ease}
+.beach.out{opacity:0}
+/* the sea at the top darkens a little more, for the words on it */
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,30,62,.62) 0%,rgba(8,30,62,.28) 34%,rgba(8,30,62,0) 52%),linear-gradient(0deg,rgba(6,18,32,.45) 0%,rgba(6,18,32,0) 18%)}
 
-/* clusters (an island's beaches, from far out) and pins (each beach, close in) */
-.cluster{position:absolute;white-space:nowrap;pointer-events:auto;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;
-  padding:7px 12px 7px 9px;border-radius:2px;background:var(--glass-hi);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  box-shadow:inset 0 0 0 1px var(--hair),0 6px 20px rgba(0,0,0,.25);transition:transform .2s,background .2s,opacity .35s}
-.cluster:hover{transform:translate(-50%,-50%) translateY(-2px);background:rgba(6,22,40,.8)}
-.cluster b{font:600 15px/1 var(--sans)}
-.cluster span{font:400 12px/1 var(--pixel);color:var(--sun);letter-spacing:.04em}
-.cluster i,.pin i{width:8px;height:8px;background:var(--sun);box-shadow:0 0 0 2px rgba(0,0,0,.35);flex:none;animation:blink 2.4s steps(2) infinite}
-@keyframes blink{50%{background:#fff3cf}}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px var(--gutter);z-index:2}
+.mark{display:flex;align-items:center;gap:10px;text-decoration:none;font:500 15px/1 var(--sans)}
+.mark img{width:28px;height:28px}
+.gh{font:500 14px/1 var(--sans);color:var(--ink-dim);text-decoration:none}
+.gh:hover{color:var(--ink)}
 
-.pin{position:absolute;opacity:0;pointer-events:none;width:30px;height:30px;transform:translate(-50%,-50%);display:grid;place-items:center;transition:opacity .35s}
-.pin i{width:10px;height:10px;position:relative}
-.pin::before{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--sun);animation:ring 2.2s steps(6) infinite;opacity:0}
-@keyframes ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
-.pin .tag{position:absolute;left:24px;top:50%;transform:translateY(-50%);white-space:nowrap;font:500 14px/1 var(--sans);
-  text-shadow:0 1px 2px rgba(0,0,0,.6),0 0 10px rgba(0,20,40,.6);transition:opacity .2s}
-.pin.left .tag{left:auto;right:24px}
-.pin:hover i,.pin:focus-visible i{background:#fff}
+.hero{position:fixed;left:var(--gutter);top:clamp(88px,16vh,170px);z-index:2;max-width:min(560px,86vw)}
+h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-shadow:0 .06em 0 rgba(4,20,44,.45)}
+.lede{margin-top:clamp(12px,1.6vw,20px);font:400 clamp(19px,1.7vw,24px)/1.35 var(--sans);color:var(--ink-dim)}
 
-.card{position:fixed;z-index:6;width:236px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;
-  background:var(--glass-hi);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--hair),0 18px 40px rgba(0,0,0,.35)}
-.card.on{opacity:1;transform:none}
-.card img{display:block;width:220px;height:143px;image-rendering:pixelated;border-radius:1px}
-.card h3{font:500 20px/1.1 var(--serif);margin:10px 4px 4px}
-.card .go{font:400 11px/1 var(--pixel);color:var(--sun);margin:8px 4px 4px;letter-spacing:.06em}
+/* the download: a chunky pixel button with a hard shadow */
+.get{margin-top:clamp(26px,3.4vw,40px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.dl{display:inline-flex;align-items:center;gap:12px;padding:16px 26px 15px;text-decoration:none;
+  font:600 20px/1 var(--pixel);letter-spacing:.02em;color:var(--edge);background:var(--cream);
+  box-shadow:0 0 0 3px var(--edge),6px 6px 0 3px rgba(4,20,44,.55);transition:transform .08s,box-shadow .08s}
+.dl svg{width:20px;height:20px;flex:none}
+.dl:hover{transform:translate(-2px,-2px);box-shadow:0 0 0 3px var(--edge),8px 8px 0 3px rgba(4,20,44,.55)}
+.dl:active{transform:translate(4px,4px);box-shadow:0 0 0 3px var(--edge),2px 2px 0 3px rgba(4,20,44,.55)}
+.req{font:400 14px/1.4 var(--sans);color:var(--ink-dim)}
 
-/* ---------- chrome ---------- */
-.top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:18px var(--gutter);z-index:5;pointer-events:none}
-.top>*{pointer-events:auto}
-.mark{display:flex;align-items:center;gap:10px;text-decoration:none;font:500 15px/1 var(--sans);letter-spacing:.01em}
-.mark img{width:28px;height:28px;image-rendering:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
-.top-r{display:flex;align-items:center;gap:10px}
-.chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 13px;border-radius:2px;background:var(--glass);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px var(--hair);font:400 13px/1 var(--pixel);letter-spacing:.03em;text-decoration:none;white-space:nowrap}
-.chip:hover{background:var(--glass-hi)}
-.chip .sunpx{width:8px;height:8px;background:var(--sun);box-shadow:0 0 8px var(--sun)}
-.chip .lbl{color:var(--ink-dim)}
+/* which beach this is, and the next one */
+.where{position:fixed;left:var(--gutter);bottom:max(20px,env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:6px}
+.where button{width:34px;height:34px;display:grid;place-items:center;font:600 18px/1 var(--pixel);color:var(--ink-dim)}
+.where button:hover{color:var(--ink)}
+.name{min-width:15ch;font:500 15px/1.25 var(--sans);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.name small{display:block;font-size:13px;color:var(--ink-dim)}
 
-.brand{position:fixed;left:var(--gutter);bottom:clamp(24px,6vh,60px);max-width:min(560px,calc(100vw - 2*var(--gutter)));z-index:4;transition:opacity .5s,transform .5s}
-h1{font:400 clamp(42px,5.6vw,84px)/.98 var(--serif);letter-spacing:-.022em;text-wrap:balance;text-shadow:0 2px 30px rgba(0,15,35,.45)}
-.line{margin-top:20px;font-size:clamp(15px,1.25vw,18px);line-height:1.5;max-width:440px;color:var(--ink-dim);text-shadow:0 1px 12px rgba(0,15,35,.6)}
-.cta-row{margin-top:28px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
-.cta{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#0b2440;font-weight:600;font-size:16px;padding:15px 26px 15px 22px;
-  border-radius:999px;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.28);transition:transform .15s,box-shadow .15s}
-.cta:hover{transform:translateY(-1px);box-shadow:0 14px 36px rgba(0,0,0,.34)}
-.cta.soon{cursor:default}
-.cta.soon:hover{transform:none;box-shadow:none}
-.cta svg{width:17px;height:17px;fill:currentColor;margin-top:-2px}
-.fine{font-size:13px;line-height:1.5;color:var(--ink-faint)}
-.fine a{color:var(--ink-dim);text-underline-offset:3px}
-
-.hint{position:fixed;right:var(--gutter);bottom:clamp(24px,6vh,60px);z-index:4;font:400 12px/1.6 var(--pixel);letter-spacing:.06em;color:var(--ink-dim);text-align:right;transition:opacity .5s}
-.hint b{color:var(--sun);font-weight:400}
-.zoom{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
-.zoom button{width:32px;height:32px;display:grid;place-items:center;background:var(--glass);box-shadow:inset 0 0 0 1px var(--hair);border-radius:2px;font:400 16px/1 var(--pixel)}
-.zoom button:hover{background:var(--glass-hi)}
-
-/* ---------- a beach's world ---------- */
-#world{position:fixed;inset:0;z-index:8;visibility:hidden;background:#000}
-#world.on{visibility:visible}
-#wcanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;image-rendering:crisp-edges}
-.wshade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(0,8,18,.72),transparent 42%),linear-gradient(to bottom,rgba(0,8,18,.45),transparent 22%)}
-.wui{position:absolute;inset:0;opacity:0;transition:opacity .45s .1s;pointer-events:none}
-#world.ready .wui{opacity:1}
-.wui>*{pointer-events:auto}
-.wtop{position:absolute;left:var(--gutter);right:var(--gutter);top:18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.winfo{position:absolute;left:var(--gutter);bottom:118px;max-width:min(620px,calc(100vw - 2*var(--gutter)))}
-.winfo h2{font:400 clamp(38px,5vw,72px)/1 var(--serif);letter-spacing:-.02em;text-shadow:0 2px 24px rgba(0,0,0,.5)}
-.winfo .where{margin-top:10px;font:400 14px/1 var(--pixel);letter-spacing:.04em;color:var(--sun)}
-.day{position:absolute;left:var(--gutter);right:var(--gutter);bottom:clamp(22px,4.5vh,44px);display:flex;align-items:center;gap:16px}
-.clock{font:400 15px/1 var(--pixel);letter-spacing:.03em;flex:1}
-.clock .lbl{color:var(--sun)}
-.nav{display:flex;gap:6px}
-.nav button{height:40px;padding:0 14px;display:flex;align-items:center;gap:8px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--hair);border-radius:2px;
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:500 14px/1 var(--sans);white-space:nowrap}
-.nav button:hover{background:var(--glass-hi)}
-.nav .k{font:400 13px/1 var(--pixel);color:var(--sun)}
-
-body.diving .pin:not(.target),body.diving .cluster,body.diving .isle,body.diving .card{opacity:0!important;pointer-events:none!important}
-body.diving .pin.target .tag{opacity:1!important}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-body.inworld .brand,body.inworld .hint,body.close .brand{opacity:0;pointer-events:none}
-body.close .brand{transform:translateY(12px)}
-#allIsles{display:none}
-body.close #allIsles{display:inline-flex}
-body.close .hint .far,.hint .near{display:none}
-body.close .hint .near{display:inline}
-
-@media (max-width:760px){
-  .brand{bottom:20px}
-  h1{font-size:40px}
-  .line{font-size:15px;margin-top:14px}
-  .cta-row{margin-top:20px}
-  .hint{display:none}
-  .chip .lbl{display:none}
-  .winfo{bottom:150px}
-  .day{gap:10px 12px}
-  .nav .nm{display:none}
-  .card{display:none}
-  .pin .tag{font-size:13px}
+@media (max-width:620px){
+  .beach{object-position:58% 60%}
+  .shade{background:linear-gradient(180deg,rgba(8,30,62,.7) 0%,rgba(8,30,62,.35) 45%,rgba(8,30,62,0) 65%),linear-gradient(0deg,rgba(6,18,32,.5) 0%,rgba(6,18,32,0) 20%)}
 }
-@media (prefers-reduced-motion:reduce){
-  .pin::before,.cluster i,.pin i{animation:none}
-}
+@media (prefers-reduced-motion:reduce){.beach{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="map" aria-label="A pixel map of the Hawaiian islands"></canvas>
-<div class="vignette"></div>
-<div id="labels" aria-hidden="true"></div>
-<div id="pins"></div>
-<div class="card" id="card" aria-hidden="true"><img alt=""><h3></h3><div class="go">Click to visit →</div></div>
+<img class="beach" id="a" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward: people on the sand, surfers in the water, palms along the road">
+<img class="beach out" id="b" alt="" aria-hidden="true">
+<div class="shade"></div>
 
 <header class="top">
-  <a class="mark" href="#" id="home"><img src="icon.png" alt="">Windward</a>
-  <div class="top-r">
-    <button class="chip" id="allIsles"><span style="color:var(--sun)">←</span>All islands</button>
-    <button class="chip" id="clockChip" title="Change the light on the map"><i class="sunpx"></i><span class="lbl" id="clockLbl">Hawaiʻi</span><span id="clockTime">--:--</span></button>
-    <a class="chip" href="https://github.com/notenti/windward">GitHub</a>
-  </div>
+  <a class="mark" href="/"><img src="icon.png" alt="">Windward</a>
+  <a class="gh" href="https://github.com/notenti/windward">GitHub</a>
 </header>
 
-<main class="brand" id="brand">
-  <h1>A beach day in Hawaiʻi, as your wallpaper.</h1>
-  <p class="line">Pixel art for your Mac, set on real Hawaiian beaches. They fill up by lunch, light up at dusk and set off fireworks on Friday nights.</p>
-  <div class="cta-row">
-    <span class="cta soon" aria-disabled="true"><svg viewBox="0 0 17 20" aria-hidden="true"><path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.4z"/></svg>Coming soon to Mac</span>
-    <span class="fine">Free · macOS 13 or later<br>Apple silicon and Intel</span>
+<main class="hero">
+  <h1>Windward</h1>
+  <p class="lede">Procedurally generated Hawaiian beaches.</p>
+  <div class="get">
+    <a class="dl" href="https://github.com/notenti/windward/releases/latest/download/Windward.zip">
+      <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+      Download for Mac
+    </a>
+    <span class="req">Free · macOS 13 or later</span>
   </div>
 </main>
 
-<div class="hint" id="hint"><span class="far"><b>Pick an island</b>, then a beach.</span><span class="near"><b>Pick a beach</b> to see its day.</span><br>Drag to look around.
-  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-</div>
-
-<section id="world" aria-label="Beach" aria-hidden="true">
-  <canvas id="wcanvas" width="640" height="400"></canvas>
-  <div class="wshade"></div>
-  <div class="wui">
-    <div class="wtop">
-      <div class="nav"><button id="back"><span class="k">←</span>All islands</button></div>
-      <span class="cta soon" style="padding:11px 20px;font-size:14px" aria-disabled="true">Coming soon</span>
-    </div>
-    <div class="winfo">
-      <h2 id="wName"></h2>
-      <div class="where" id="wIsland"></div>
-    </div>
-    <div class="day">
-      <span class="clock"><span class="lbl">Friday</span> 4:30 PM</span>
-      <div class="nav">
-        <button id="prev" aria-label="Previous beach"><span class="k">‹</span><span class="nm" id="prevName"></span></button>
-        <button id="next" aria-label="Next beach"><span class="nm" id="nextName"></span><span class="k">›</span></button>
-      </div>
-    </div>
-  </div>
-  <p class="sr" id="wLive" aria-live="polite"></p>
-</section>
+<nav class="where" aria-label="Beaches">
+  <button id="prev" aria-label="Previous beach">‹</button>
+  <p class="name" id="name" aria-live="polite">Waikīkī Beach<small>Honolulu · Oʻahu</small></p>
+  <button id="next" aria-label="Next beach">›</button>
+</nav>
 
 <script>
-"use strict";
-// ---------------------------------------------------------------------------------------------------------------
-// The beaches, all thirteen real, from OpenStreetMap.
-const PLACES = [
-  {id:"mokuleia",  name:"Mokulēʻia",          isle:"oahu", lat:21.5801, lon:-158.1523},
-  {id:"waimea",    name:"Waimea Bay",          isle:"oahu", lat:21.6413, lon:-158.0656},
-  {id:"laniakea",  name:"Laniākea",            isle:"oahu", lat:21.6190, lon:-158.0855},
-  {id:"pipeline",  name:"ʻEhukai · Pipeline",  isle:"oahu", lat:21.6647, lon:-158.0527},
-  {id:"lanikai",   name:"Lanikai Beach",       isle:"oahu", lat:21.3931, lon:-157.7154},
-  {id:"makapuu",   name:"Makapuʻu Beach",      isle:"oahu", lat:21.3107, lon:-157.6603},
-  {id:"hanauma",   name:"Hanauma Bay",         isle:"oahu", lat:21.2690, lon:-157.6938},
-  {id:"waikiki",   name:"Waikīkī Beach",       isle:"oahu", lat:21.2766, lon:-157.8270},
-  {id:"napili",    name:"Nāpili Bay",          isle:"maui", lat:20.9948, lon:-156.6670},
-  {id:"kaanapali", name:"Kāʻanapali Beach",    isle:"maui", lat:20.9265, lon:-156.6955},
-  {id:"makena",    name:"Mākena · Big Beach",  isle:"maui", lat:20.6318, lon:-156.4458},
-  {id:"hookipa",   name:"Hoʻokipa",            isle:"maui", lat:20.9335, lon:-156.3567},
-  {id:"waianapanapa", name:"Waiʻānapanapa",    isle:"maui", lat:20.7871, lon:-156.0024},
+// Thirteen beaches, one at a time: on their own every eight seconds, or with the arrows (and ← →).
+const BEACHES = [
+  ["waikiki", "Waikīkī Beach", "Honolulu · Oʻahu"], ["hanauma", "Hanauma Bay", "Southeast Oʻahu"],
+  ["lanikai", "Lanikai Beach", "Windward Oʻahu"], ["makapuu", "Makapuʻu Beach", "East Oʻahu"],
+  ["waimea", "Waimea Bay", "North Shore · Oʻahu"], ["pipeline", "ʻEhukai · Pipeline", "North Shore · Oʻahu"],
+  ["laniakea", "Laniākea", "North Shore · Oʻahu"], ["mokuleia", "Mokulēʻia", "North Shore · Oʻahu"],
+  ["kaanapali", "Kāʻanapali Beach", "West Maui"], ["napili", "Nāpili Bay", "West Maui"],
+  ["makena", "Mākena · Big Beach", "South Maui"], ["hookipa", "Hoʻokipa", "North Shore · Maui"],
+  ["waianapanapa", "Waiʻānapanapa", "Hāna Coast · Maui"],
 ];
-const ISLES = {
-  niihau:{name:"Niʻihau", lat:21.70, lon:-160.15},
-  kauai:{name:"Kauaʻi", lat:22.06, lon:-159.53},
-  oahu:{name:"Oʻahu", lat:21.47, lon:-157.97, n:8, pill:[21.80,-158.25], zoom:{lon0:-158.32,lon1:-157.62,lat0:21.24,lat1:21.73}},
-  molokai:{name:"Molokaʻi", lat:21.14, lon:-157.02},
-  lanai:{name:"Lānaʻi", lat:20.83, lon:-156.93},
-  maui:{name:"Maui", lat:20.80, lon:-156.33, n:5, pill:[21.20,-156.05], zoom:{lon0:-156.74,lon1:-155.96,lat0:20.56,lat1:21.05}},
-  kahoolawe:{name:"Kahoʻolawe", lat:20.55, lon:-156.61},
-  hawaii:{name:"Hawaiʻi", lat:19.62, lon:-155.52, big:true},
-};
-const ALL = {lon0:-160.35, lon1:-154.75, lat0:18.85, lat1:22.30};
-
-// ---------------------------------------------------------------------------------------------------------------
-// Projection: degrees, with longitude squeezed for the islands' latitude. y grows south.
-const K = Math.cos(20.6*Math.PI/180);
-const px = lon => lon*K, py = lat => -lat;
-
-// Terrain: the islands' volcanoes and ridges as soft peaks (lat, lon, metres, spread in degrees).
-const PEAKS = [
-  [22.07,-159.50,1598,.16],[22.02,-159.62,1100,.12],
-  [21.47,-158.15,1180,.06],[21.40,-158.10,900,.05],
-  [21.60,-157.93,850,.045],[21.52,-157.86,900,.045],[21.43,-157.79,900,.045],[21.35,-157.73,700,.04],
-  [21.11,-156.88,1480,.09],[21.13,-157.15,420,.08],
-  [20.81,-156.88,1020,.08],[20.55,-156.60,450,.06],
-  [20.88,-156.59,1760,.075],[20.71,-156.25,3055,.2],
-  [20.09,-155.72,1670,.14],[19.82,-155.47,4207,.27],[19.69,-155.87,2521,.14],[19.475,-155.608,4169,.34],[19.41,-155.28,1247,.14],
-];
-const TOWNS = [ // night lights: lat, lon, radius (deg), density
-  [21.31,-157.84,.07,.55],[21.39,-157.98,.06,.38],[21.40,-157.74,.025,.35],[21.33,-158.06,.04,.3],[21.49,-158.03,.03,.25],[21.59,-158.10,.012,.2],
-  [20.88,-156.68,.02,.35],[20.89,-156.47,.035,.42],[20.75,-156.45,.03,.32],[20.94,-156.69,.015,.3],[20.84,-156.66,.01,.1],
-  [19.71,-155.08,.04,.4],[19.64,-155.99,.03,.34],[19.92,-155.88,.02,.2],[21.97,-159.37,.025,.3],[22.08,-159.32,.02,.2],[22.22,-159.48,.01,.2],
-  [21.09,-157.02,.01,.2],[20.83,-156.92,.008,.2],
-];
-const LAVA = [19.406,-155.283];
-const LCELL = .0032; // spacing of possible town lights, in degrees (~350 m)
-
-// ---------------------------------------------------------------------------------------------------------------
-// Small helpers
-const clamp = (v,a,b)=>v<a?a:v>b?b:v;
-const smooth = (a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)};
-const lerp = (a,b,t)=>a+(b-a)*t;
-const hash = (x,y,s=0)=>{let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296};
-function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
-  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
-const fbm = (x,y,s)=>vnoise(x,y,s)*.55+vnoise(x*2.1,y*2.1,s+7)*.3+vnoise(x*4.3,y*4.3,s+13)*.15;
-// trade-wind cumulus: big drifting fields of small puffs
-const cloud = (lon,lat,wx,wy)=>{const f=vnoise((lon+wx)*1.6,(lat+wy)*1.6,51);if(f<.45)return 0;
-  return f*.5+fbm((lon+wx)*8,(lat+wy)*8,41)*.5};
-const BAYER =[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16-.5);
-const hex = h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Palette
-const C = Object.fromEntries(Object.entries({
-  abyss:"#0a3260", deep:"#0d4274", mid:"#125a8c", near:"#1a76a3", shoal:"#2a9db3", reef:"#4cc7bb", foam:"#e9f7f1", swell:"#2c6f9f",
-  sand:"#ecd8a0", sandD:"#d7bb7f", black:"#3a3634", blackD:"#2a2726",
-  grass:"#7fae4a", green:"#5f9a3c", forest:"#3f7a31", forestD:"#2f6229", dry:"#b5a160", dryD:"#9d8550", red:"#a9714a",
-  scrub:"#7c7a45", rock:"#8c7c68", rockD:"#6f6253", high:"#a69a8a", snow:"#f1f2ef", lava:"#2f2c2c", lavaD:"#3f3936",
-  town:"#bfb6a6", townD:"#a39b8e", cloud:"#f6f7f4", cloudD:"#d8dee3", light:"#ffd47c",
-}).map(([k,v])=>[k,hex(v)]));
-
-// ---------------------------------------------------------------------------------------------------------------
-// Light: the real sun over Maui today, in Hawaiʻi time (HST is UTC−10 all year).
-function sunHours(date){ // NOAA-style approximation, hours in HST
-  const lat=20.8*Math.PI/180, lon=-156.3, n=Math.floor((date - Date.UTC(date.getUTCFullYear(),0,0))/864e5);
-  const g=2*Math.PI/365*(n-1);
-  const eqt=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
-  const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g);
-  const ha=Math.acos(Math.cos(90.833*Math.PI/180)/(Math.cos(lat)*Math.cos(dec))-Math.tan(lat)*Math.tan(dec))*180/Math.PI;
-  const noon=720-4*lon-eqt; // minutes UTC
-  return [(noon-4*ha)/60-10,(noon+4*ha)/60-10].map(h=>(h+24)%24);
+const layers = [document.getElementById("a"), document.getElementById("b")], nameEl = document.getElementById("name");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let at = 0, front = 0, timer, ask = 0;
+const src = (k) => `beaches/${BEACHES[(k + BEACHES.length) % BEACHES.length][0]}.png`;
+function show(k) {
+  at = (k + BEACHES.length) % BEACHES.length;
+  const [, name, place] = BEACHES[at], img = new Image(), mine = ++ask;
+  img.onload = () => {
+    if (mine !== ask) return; // a later click asked for another beach
+    const back = layers[1 - front];
+    back.src = img.src; back.alt = `${name} in Windward`; back.removeAttribute("aria-hidden");
+    back.classList.remove("out"); layers[front].classList.add("out"); layers[front].setAttribute("aria-hidden", "true");
+    front = 1 - front;
+    nameEl.innerHTML = `${name}<small>${place}</small>`;
+    new Image().src = src(at + 1); // the next one, ready
+  };
+  img.src = src(at);
+  schedule();
 }
-function hstNow(){const d=new Date(Date.now()-10*3600e3);return {h:d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600, d}}
-const fmtH = h=>{h=(h+24)%24;let H=Math.floor(h),M=Math.floor((h-H)*60);const ap=H<12?"AM":"PM";H=H%12||12;return `${H}:${String(M).padStart(2,"0")} ${ap}`};
-function lightAt(h, sr, ss){
-  const day = smooth(sr-.55,sr+.75,h)*(1-smooth(ss-.75,ss+.55,h));
-  const gold = Math.max(Math.exp(-((h-(sr+.35))**2)/.35), Math.exp(-((h-(ss-.35))**2)/.35));
-  const mul=[lerp(.2,1,day),lerp(.28,1,day),lerp(.5,1,day)];
-  const g=gold*.55; mul[0]*=1+.12*g; mul[1]*=1-.04*g; mul[2]*=1-.22*g;
-  return {mul, dark:1-day, gold};
-}
-// The clock chip steps through the day; "now" follows the real time.
-const MODES = [{lbl:"Hawaiʻi now"},{lbl:"Sunrise",h:s=>s[0]+.25},{lbl:"Midday",h:()=>12.5},{lbl:"Sunset",h:s=>s[1]-.2},{lbl:"Night",h:()=>21}];
-let mode = 0;
-const SUN = sunHours(hstNow().d);
-const mapHour = ()=> mode ? MODES[mode].h(SUN) : hstNow().h;
-
-// ---------------------------------------------------------------------------------------------------------------
-// The map
-const cv = document.getElementById("map"), ctx = cv.getContext("2d");
-const mcv = document.createElement("canvas"), mctx = mcv.getContext("2d",{willReadFrequently:true});
-let P = 4, W = 0, H = 0, img, buf;
-let rings = [];            // projected Float32Arrays
-const cam = {x:0,y:0,z:1};
-let base = null;           // per-camera terrain, rebuilt when the camera moves
-let dirty = true;
-
-function fitCam(b, pad=.08, shift=[0,0]){
-  const w=(b.lon1-b.lon0)*K, h=(b.lat1-b.lat0);
-  const z=Math.min(W*(1-2*pad)/w, H*(1-2*pad)/h);
-  return {x:px((b.lon0+b.lon1)/2)+shift[0]/z, y:py((b.lat0+b.lat1)/2)+shift[1]/z, z};
-}
-function homeCam(){ // leave room for the words bottom-left on wide screens
-  const wide = innerWidth>900;
-  return fitCam(ALL, wide?.06:.03, wide?[-W*.09,H*.06]:[0,H*.12]);
-}
-const toArt = (lon,lat)=>[(px(lon)-cam.x)*cam.z+W/2, (py(lat)-cam.y)*cam.z+H/2];
-
-function resize(){
-  P = innerWidth<760 ? 3 : 4;
-  W = Math.ceil(innerWidth/P); H = Math.ceil(innerHeight/P);
-  cv.width = mcv.width = W; cv.height = mcv.height = H;
-  cv.style.width = W*P+"px"; cv.style.height = H*P+"px";
-  img = ctx.createImageData(W,H); buf = new Uint32Array(img.data.buffer);
-  dirty = true;
-}
-
-// Build what doesn't change from frame to frame: land, distance to the coast, terrain colour.
-function rebuild(){
-  const N=W*H;
-  mctx.setTransform(1,0,0,1,0,0); mctx.clearRect(0,0,W,H);
-  mctx.setTransform(cam.z,0,0,cam.z,W/2-cam.x*cam.z,H/2-cam.y*cam.z);
-  mctx.fillStyle="#000"; mctx.beginPath();
-  for(const r of rings){mctx.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)mctx.lineTo(r[i],r[i+1]);mctx.closePath()}
-  mctx.fill("evenodd");
-  const a=mctx.getImageData(0,0,W,H).data, land=new Uint8Array(N);
-  for(let i=0;i<N;i++) land[i]=a[i*4+3]>=110?1:0;
-  const dSea=chamfer(land,1), dLand=chamfer(land,0); // distance to land (for sea), to sea (for land)
-  const km=111/cam.z;                                 // km per art pixel
-  const elev=new Float32Array(N), col=new Uint8Array(N*3), kind=new Uint8Array(N); // kind: 0 sea,1 land,2 town,3 lava glow
-  const lonOf=x=>((x+.5-W/2)/cam.z+cam.x)/K, latOf=y=>-((y+.5-H/2)/cam.z+cam.y);
-  // elevation
-  for(let y=0;y<H;y++){const lat=latOf(y);for(let x=0;x<W;x++){const i=y*W+x;if(!land[i])continue;const lon=lonOf(x);
-    let e=0;for(const p of PEAKS){const dy=lat-p[0],dx=(lon-p[1])*K,s=p[3];const v=p[2]*Math.exp(-(dx*dx+dy*dy)/(s*s));if(v>e)e=v}
-    e*=.82+.36*fbm(lon*22,lat*22,3);
-    e*=Math.pow(smooth(0,2.2,dLand[i]*km),.6);
-    elev[i]=e}}
-  // colour
-  for(let y=0;y<H;y++){const lat=latOf(y);for(let x=0;x<W;x++){const i=y*W+x,b=BAYER[(y&3)*4+(x&3)];
-    if(!land[i]){kind[i]=0;continue}
-    kind[i]=1;const lon=lonOf(x),e=elev[i];
-    // hillshade from the north-west
-    const ex=elev[i+1]??e, ey=elev[i+W]??e, exm=elev[i-1]??e, eym=elev[i-W]??e;
-    const slope=((exm-ex)+(eym-ey))/(Math.max(km,.05)*1000)*1.6;
-    // windward (north-east) is green, leeward (south-west) dry
-    // (a smooth blend of which side of each mountain this is, weighted by how close the mountain is)
-    let ws=0,ww=0;for(const p of PEAKS){const dy=lat-p[0],dx=(lon-p[1])*K,s=p[3]*1.8,w=Math.exp(-(dx*dx+dy*dy)/(s*s))*p[2];
-      const n=Math.hypot(dx,dy)||1;ws+=w*((dy+dx)*.7071/n)*smooth(0,p[3]*.6,n);ww+=w}
-    const wet=clamp(.62+(ww?ws/ww:0)*.42+(e>1300?.2:0),0,1);
-    const bigIsle=lon>-156.1, lavaZone=bigIsle && lat<19.72 && lon>-155.95 && lon<-155.0 && fbm(lon*30,lat*30,9)>.52-(lat<19.5?.06:0);
-    let c;
-    const sandBand = dLand[i]<=1 || dLand[i]*km<.07;
-    if(sandBand){ const blackCoast = (bigIsle && lat<19.8 && lon>-155.9) || (lon>-156.06&&lon<-155.98&&lat>20.7&&lat<20.82);
-      c = blackCoast ? (b>0?C.black:C.blackD) : (b+hash(x,y,5)*.4>.2?C.sandD:C.sand);
-    } else if(e>3750 && lat>19.4){ c=C.snow }
-    else if(e>2900){ c = b+(e-2900)/850>.3?C.high:C.rockD }
-    else if(lavaZone && e<3200){ c = b>0?C.lava:C.lavaD }
-    else if(e>1900){ c = (b+wet*.6>.35)?C.rock:C.rockD }
-    else {
-      const w=wet+b*.35 + (fbm(lon*40,lat*40,2)-.5)*.5;
-      const kaho = lat<20.62&&lat>20.48&&lon>-156.72&&lon<-156.52;
-      if(kaho) c = b>0?C.red:C.dryD;
-      else if(w>.86) c=C.forestD; else if(w>.66) c=C.forest; else if(w>.48) c=C.green; else if(w>.36) c=C.grass; else if(w>.22) c=C.scrub; else c = b>0?C.dry:C.dryD;
-    }
-    // towns: a soft built-up tint, and lights pinned to the world (one possible lamp every LCELL degrees),
-    // so zooming in spreads them into sparse points instead of growing a field of screen-space confetti
-    if(!sandBand && e<700) for(const t of TOWNS){const d=Math.hypot(lat-t[0],(lon-t[1])*K)/t[2];if(d>=1)continue;
-      const tw=t[3]*(1-d*d);
-      if(b+.5<tw*.6) c=b>0?C.town:C.townD;
-      const sx=1/cam.z/K, sy=1/cam.z; // this pixel's size in degrees
-      if(sy>=LCELL){ if(hash(Math.floor(lon/sx),Math.floor(lat/sy),11)<tw*.9) kind[i]=2 }
-      else { const gx=Math.round(lon/LCELL), gy=Math.round(lat/LCELL); // each cell's lamp, jittered inside it
-        const lx=(gx+(hash(gx,gy,12)-.5)*.8)*LCELL, ly=(gy+(hash(gx,gy,13)-.5)*.8)*LCELL;
-        if(Math.abs(lx-lon)<=sx/2 && Math.abs(ly-lat)<=sy/2 && hash(gx,gy,11)<tw*1.3) kind[i]=2 }
-      break}
-    const sh = slope>.18?1.12: slope<-.18?.8: slope<-.06?.9:1;
-    col[i*3]=Math.min(255,c[0]*sh);col[i*3+1]=Math.min(255,c[1]*sh);col[i*3+2]=Math.min(255,c[2]*sh);
-  }}
-  // the volcano's glow
-  const [lx,ly]=toArt(LAVA[1],LAVA[0]);
-  // clouds bank up on high windward ground
-  const lift=new Float32Array(N);
-  for(let i=0;i<N;i++) if(land[i]) lift[i]=clamp(elev[i]/1800,0,1)*.1;
-  base={land,dSea,km,col,kind,lift,lava:[Math.round(lx),Math.round(ly)],ox:Math.round(cam.x*cam.z),oy:Math.round(cam.y*cam.z)};
-  dirty=false;
-}
-function chamfer(land, seedLand){
-  const N=W*H,d=new Float32Array(N);
-  for(let i=0;i<N;i++) d[i]=(land[i]===seedLand)?0:1e6;
-  const R=1.4142;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let v=d[i];if(!v)continue;
-    if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-W]+1);if(x>0)v=Math.min(v,d[i-W-1]+R);if(x<W-1)v=Math.min(v,d[i-W+1]+R)}d[i]=v}
-  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;let v=d[i];if(!v)continue;
-    if(x<W-1)v=Math.min(v,d[i+1]+1);if(y<H-1){v=Math.min(v,d[i+W]+1);if(x<W-1)v=Math.min(v,d[i+W+1]+R);if(x>0)v=Math.min(v,d[i+W-1]+R)}d[i]=v}
-  return d;
-}
-
-// Every frame: the sea moves, clouds drift with the trades, the light follows the clock, lamps come on.
-const SHIPS = [ // a few boats on their crossings (lon/lat from → to, period s)
-  {a:[-157.86,21.28],b:[-156.70,20.86],T:240,o:0},{a:[-156.69,20.87],b:[-156.92,20.79],T:90,o:30},
-  {a:[-157.95,21.25],b:[-158.25,21.35],T:120,o:60},{a:[-155.10,19.75],b:[-155.40,20.20],T:150,o:10},
-];
-const WHALES = [[-156.78,20.86],[-156.62,20.73],[-156.95,20.98],[-157.62,21.30],[-156.50,20.62],[-155.95,19.95]];
-let t0=performance.now();
-function draw(now){
-  if(dirty||!base) rebuild();
-  const t=(now-t0)/1000, h=mapHour(), L=lightAt(h,SUN[0],SUN[1]), m=L.mul, dark=L.dark;
-  const {land,dSea,km,col,kind,ox,oy}=base;
-  const swellT=reduce?0:t*1.4, frame=Math.floor(t*2.5);
-  const cloudOn = clamp(1.6-Math.log2(cam.z/homeZ())*.45,0,1)*smooth(26,48,cam.z); // none when the islands are tiny (phones)
-  const windX=t*.0045, windY=-t*.0028;
-  for(let y=0;y<H;y++){
-    const lat=-((y+.5-H/2)/cam.z+cam.y);
-    for(let x=0;x<W;x++){
-      const i=y*W+x,b=BAYER[(y&3)*4+(x&3)];let r,g,bl;
-      if(land[i]){
-        r=col[i*3];g=col[i*3+1];bl=col[i*3+2];
-        r*=m[0];g*=m[1];bl*=m[2];
-        if(kind[i]===2&&dark>.35){const f=(hash(x+ox,y+oy,frame>>3)<.97?1:.6)*smooth(.35,.8,dark);r=lerp(r,C.light[0],f);g=lerp(g,C.light[1],f);bl=lerp(bl,C.light[2],f)}
-      } else {
-        const dk=dSea[i]*km, dd=dk+b*(dk<2?.5:3);
-        let c = dSea[i]<=1.01 ? C.foam : dd<.45?C.reef: dd<1.6?C.shoal: dd<5?C.near: dd<14?C.mid: dd<40?C.deep:C.abyss;
-        r=c[0];g=c[1];bl=c[2];
-        if(dSea[i]<=1.01 && dk>.25){ // foam only where the pixel is fine enough to be surf; otherwise a lighter shoal
-          const on = Math.sin((x+ox)*.7+(y+oy)*.4-swellT*2)>-.2; if(!on){r=C.reef[0];g=C.reef[1];bl=C.reef[2]}
-        }
-        // long swells from the north-east, and the odd glint of sun
-        if(dk>1.2){const s=Math.sin(((x+ox)*.35+(y+oy)*.62)*.55 - swellT)+ .5*Math.sin(((x+ox)*.11-(y+oy)*.2)*.9+swellT*.6);
-          if(s>1.22+b*.3){r+=12;g+=14;bl+=16}
-          if(dark<.6 && hash(x+ox,y+oy,frame)<.0005){r=lerp(r,255,.6);g=lerp(g,250,.6);bl=lerp(bl,230,.6)}}
-        r*=m[0];g*=m[1];bl*=m[2];
-        // the moon's (or the low sun's) path
-      }
-      // clouds over everything, with their shadow below and to the left
-      if(cloudOn>0){
-        // trade-wind cumulus: small puffs, banked up over the windward slopes
-        const lon=((x+.5-W/2)/cam.z+cam.x)/K;
-        const thr=.7+(1-cloudOn)*.3;
-        const cn=cloud(lon,lat,windX,windY)+(land[i]?base.lift[i]:0);
-        if(cn>thr+b*.025){const cc=cn>thr+.045?C.cloud:C.cloudD;const a=.92*cloudOn;
-          r=lerp(r,cc[0]*m[0],a);g=lerp(g,cc[1]*m[1],a);bl=lerp(bl,cc[2]*m[2],a)}
-        else if(cn>thr-.14){const sx=x-2,sy=y-3,j=sy*W+sx;const lon2=((sx+.5-W/2)/cam.z+cam.x)/K,lat2=-((sy+.5-H/2)/cam.z+cam.y);
-          if(j>=0&&cloud(lon2,lat2,windX,windY)+(land[j]?base.lift[j]:0)>thr){r*=.8;g*=.82;bl*=.88}}
-      }
-      buf[i]=(255<<24)|(clamp(bl,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(r,0,255);
-    }
-  }
-  // Kīlauea glows
-  const [lx,ly]=base.lava, pulse=.6+.4*Math.sin(t*2.2);
-  for(const [dx,dy,a] of [[0,0,1],[1,0,.7],[0,1,.7],[-1,0,.5],[0,-1,.5]]){const X=lx+dx,Y=ly+dy;if(X>=0&&Y>=0&&X<W&&Y<H){const k=a*pulse*(.5+.5*dark);
-    const i=Y*W+X,c=buf[i];buf[i]=(255<<24)|(lerp((c>>16)&255,40,k)<<16)|(lerp((c>>8)&255,90,k)<<8)|lerp(c&255,255,k)}}
-  // boats with wakes, and whales blowing in the channels (it's humpback season from December)
-  for(const s of SHIPS){const u=((t+s.o)%s.T)/s.T, f=u<.5?u*2:2-u*2, lon=lerp(s.a[0],s.b[0],f),lat=lerp(s.a[1],s.b[1],f);
-    const [X,Y]=toArt(lon,lat),dir=u<.5?1:-1, dx=(s.b[0]-s.a[0])*K*dir,dy=-(s.b[1]-s.a[1])*dir,n=Math.hypot(dx,dy)||1;
-    for(let k=1;k<5;k++)plot(X-dx/n*k,Y-dy/n*k,[200,230,235],.55-k*.1);
-    plot(X,Y,dark>.5?C.light:[250,248,240],1)}
-  for(let j=0;j<WHALES.length;j++){const w=WHALES[j],ph=((t+j*7.3)%11);if(ph<1.1){const [X,Y]=toArt(w[0],w[1]);const up=ph<.55;
-    plot(X,Y,[30,50,70],.8);if(up){plot(X,Y-1,[240,248,250],.9);plot(X,Y-2,[240,248,250],.5)}}}
-  ctx.putImageData(img,0,0);
-  if(mosaic>1){ctx.imageSmoothingEnabled=false;const w=Math.max(1,Math.round(W/mosaic)),hh=Math.max(1,Math.round(H/mosaic));
-    tmp.width=w;tmp.height=hh;tctx.imageSmoothingEnabled=true;tctx.drawImage(cv,0,0,w,hh);ctx.drawImage(tmp,0,0,w,hh,0,0,W,H)}
-}
-function plot(X,Y,c,a){X=Math.round(X);Y=Math.round(Y);if(X<0||Y<0||X>=W||Y>=H||a<=0)return;const i=Y*W+X,o=buf[i];
-  buf[i]=(255<<24)|(lerp((o>>16)&255,c[2],a)<<16)|(lerp((o>>8)&255,c[1],a)<<8)|lerp(o&255,c[0],a)}
-const tmp=document.createElement("canvas"),tctx=tmp.getContext("2d");
-let mosaic=1;
-let homeZ=()=>1;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Labels, clusters and pins over the canvas
-const labels=document.getElementById("labels"), pinsEl=document.getElementById("pins"), card=document.getElementById("card");
-const isleEls={}, clusterEls={}, pinEls={};
-for(const [k,v] of Object.entries(ISLES)){const e=document.createElement("div");e.className="isle"+(v.big?" big":"");e.textContent=v.name;labels.append(e);isleEls[k]=e;
-  if(v.n){const b=document.createElement("button");b.className="cluster";b.innerHTML=`<i></i><b>${v.name}</b><span>${v.n} beaches</span>`;
-    b.setAttribute("aria-label",`Zoom to ${v.name}, ${v.n} beaches`);b.onclick=()=>flyTo(fitCam(v.zoom,.14),900);pinsEl.append(b);clusterEls[k]=b}}
-PLACES.forEach((p,idx)=>{const b=document.createElement("button");b.className="pin";b.innerHTML=`<i></i><span class="tag">${p.name}</span>`;
-  b.setAttribute("aria-label",`Visit ${p.name}`);
-  b.onclick=()=>openPlace(idx);
-  b.onmouseenter=b.onfocus=()=>showCard(p,b);b.onmouseleave=b.onblur=()=>card.classList.remove("on");
-  pinsEl.append(b);pinEls[p.id]=b});
-// tags that would run into a neighbour go on the left
-const LEFT=new Set(["mokuleia","laniakea","waikiki","kaanapali","makena"]);
-for(const id of LEFT) pinEls[id].classList.add("left");
-
-function showCard(p,b){
-  card.querySelector("img").src=`previews/${p.id}.png`;card.querySelector("h3").textContent=p.name;
-  const r=b.getBoundingClientRect();let x=r.left+r.width/2-118,y=r.top-card.offsetHeight-14;
-  if(y<70)y=r.bottom+14;x=clamp(x,12,innerWidth-248);card.style.left=x+"px";card.style.top=y+"px";card.classList.add("on");
-}
-function layoutOverlay(){
-  const zr=cam.z/homeZ(), close=zr>2.3;
-  document.body.classList.toggle("close",close);
-  for(const [k,v] of Object.entries(ISLES)){const [x,y]=toArt(v.lon,v.lat);const e=isleEls[k];
-    const off = close && v.n ? -0.0 : 0;
-    e.style.left=x*P+"px";e.style.top=(y*P+off)+"px";e.style.opacity=(close&&v.n)||zr>14?0:1;
-    if(clusterEls[k]){const c=clusterEls[k],o=v.pill;const [cx,cy]=toArt(o[1],o[0]);c.style.left=cx*P+"px";c.style.top=cy*P+"px";c.style.opacity=close?0:1;c.style.pointerEvents=close?"none":"auto";c.tabIndex=close?-1:0}}
-  for(const p of PLACES){const [x,y]=toArt(p.lon,p.lat);const e=pinEls[p.id];e.style.left=x*P+"px";e.style.top=y*P+"px";
-    const show=close&&zr<60;e.style.opacity=show?1:0;e.style.pointerEvents=show?"auto":"none";e.tabIndex=show?0:-1;
-    e.querySelector(".tag").style.opacity=zr>3.2?1:0}
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Camera: fly, drag, wheel, pinch
-let flight=null;
-// The flight is anchored on a world point (by default the centre of the closer view: the beach going in,
-// the beach again coming out). That point's offset from the screen centre eases linearly while the zoom
-// eases in log space, so the anchor glides to the middle and never leaves the screen: a dive, not a slide.
-function flyTo(target,ms,done,anchor){
-  if(reduce)ms=1;
-  const from={...cam},A=anchor||(target.z>=from.z?target:from);
-  flight={from,to:target,t0:performance.now(),ms,done,
-    ax:A.x,ay:A.y,s0:[(A.x-from.x)*from.z,(A.y-from.y)*from.z],s1:[(A.x-target.x)*target.z,(A.y-target.y)*target.z]};
-}
-function stepFlight(now){
-  if(!flight)return;
-  const u=clamp((now-flight.t0)/flight.ms,0,1);
-  const e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;            // zoom: ease in-out
-  const ep=1-Math.pow(1-clamp(u*1.25,0,1),3);               // centring: a little ahead of the zoom
-  const {from,to,s0,s1}=flight;
-  cam.z=Math.exp(lerp(Math.log(from.z),Math.log(to.z),e));
-  cam.x=flight.ax-lerp(s0[0],s1[0],ep)/cam.z;cam.y=flight.ay-lerp(s0[1],s1[1],ep)/cam.z;
-  if(flight.onStep)flight.onStep(u);
-  dirty=true;
-  if(u>=1){const d=flight.done;flight=null;d&&d()}
-}
-function zoomAt(f,sx,sy){ // f>1 zooms in, around a screen point
-  const ax=sx/P,ay=sy/P,wx=(ax-W/2)/cam.z+cam.x,wy=(ay-H/2)/cam.z+cam.y;
-  const z=clamp(cam.z*f,homeZ()*.7,homeZ()*40);cam.z=z;cam.x=wx-(ax-W/2)/z;cam.y=wy-(ay-H/2)/z;dirty=true;
-}
-const ptrs=new Map();let lastPinch=0,dragged=false;
-cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});dragged=false;cv.classList.add("drag");flight=null;document.body.classList.remove("diving")});
-cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId);
-  if(ptrs.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)+Math.abs(dy)>2)dragged=true;cam.x-=dx/P/cam.z;cam.y-=dy/P/cam.z;dirty=true}
-  p.x=e.clientX;p.y=e.clientY;
-  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(lastPinch)zoomAt(d/lastPinch,(a.x+b.x)/2,(a.y+b.y)/2);lastPinch=d}});
-const up=e=>{ptrs.delete(e.pointerId);lastPinch=0;if(!ptrs.size)cv.classList.remove("drag")};
-cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
-cv.addEventListener("wheel",e=>{e.preventDefault();flight=null;document.body.classList.remove("diving");zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.012:.0022)),e.clientX,e.clientY)},{passive:false});
-cv.addEventListener("dblclick",e=>{const ax=e.clientX/P,ay=e.clientY/P,z=clamp(cam.z*2.2,0,homeZ()*40);
-  const wx=(ax-W/2)/cam.z+cam.x,wy=(ay-H/2)/cam.z+cam.y; // the clicked point stays under the cursor
-  flyTo({z,x:wx-(ax-W/2)/z,y:wy-(ay-H/2)/z},500,null,{x:wx,y:wy})});
-document.getElementById("zin").onclick=()=>zoomAt(1.6,innerWidth/2,innerHeight/2);
-document.getElementById("zout").onclick=()=>zoomAt(1/1.6,innerWidth/2,innerHeight/2);
-document.getElementById("allIsles").onclick=()=>flyTo(homeCam(),900);
-document.getElementById("home").onclick=e=>{e.preventDefault();if(current>=0)closePlace();else flyTo(homeCam(),900)};
-
-// clock chip
-const clockTime=document.getElementById("clockTime"),clockLbl=document.getElementById("clockLbl");
-document.getElementById("clockChip").onclick=()=>{mode=(mode+1)%MODES.length;tickClock()};
-function tickClock(){clockLbl.textContent=MODES[mode].lbl;clockTime.textContent=fmtH(mapHour())}
-setInterval(tickClock,15000);
-
-// ---------------------------------------------------------------------------------------------------------------
-// A beach's world: twenty seconds of a Friday afternoon there, rendered by the app's own engine at its real pace
-// (worlds/<id>.mp4, from tools/site/build.sh), looped with a fade across the seam so nobody jumps. It's drawn
-// through the canvas, which keeps the pixels sharp and does the mosaic in and out.
-const world=document.getElementById("world"), wcv=document.getElementById("wcanvas"), wctx=wcv.getContext("2d");
-const vid=document.createElement("video");vid.muted=true;vid.loop=false;vid.playsInline=true;vid.preload="auto";vid.setAttribute("playsinline","");
-const wtmp=document.createElement("canvas"), wtctx=wtmp.getContext("2d");
-// the frame faded from, across the loop's seam
-const fadeCv=document.createElement("canvas");fadeCv.width=640;fadeCv.height=400;const fadeCtx=fadeCv.getContext("2d");
-let fadeFrom=0;const FADE_MS=900;
-let current=-1, ready=false, wMosaic=1, gen=0;
-// which render of the loops this is (tools/site/build.sh sets it), so a browser that kept the last one asks again
-const WORLDS_V="20261204-164123";
-
-function openPlace(idx, fromHash){
-  const p=PLACES[idx];current=idx;card.classList.remove("on");
-  if(location.hash!=="#"+p.id)history.pushState(null,"","#"+p.id);
-  document.getElementById("wIsland").textContent=ISLES[p.isle].name;
-  document.getElementById("wName").textContent=p.name;
-  const pv=PLACES[(idx+PLACES.length-1)%PLACES.length],nx=PLACES[(idx+1)%PLACES.length];
-  document.getElementById("prevName").textContent=pv.name;document.getElementById("nextName").textContent=nx.name;
-  document.getElementById("wLive").textContent=`${p.name}, ${ISLES[p.isle].name}, on a Friday afternoon.`;
-  document.title=`${p.name} · Windward`;
-  const myGen=++gen;
-  load(p.id,myGen);
-  const inWorld=world.classList.contains("on");
-  const tgt={x:px(p.lon),y:py(p.lat),z:Math.max(W/.02/K,cam.z)};
-  const reveal=()=>{if(myGen!==gen)return;world.classList.add("on");world.setAttribute("aria-hidden","false");document.body.classList.add("inworld");
-    wMosaic=reduce?1:40;animateMosaic(v=>wMosaic=v,40,1,650,()=>{world.classList.add("ready");document.getElementById("back").focus({preventScroll:true})})};
-  if(inWorld||fromHash&&reduce){world.classList.remove("ready");reveal();cam.x=tgt.x;cam.y=tgt.y;cam.z=tgt.z;dirty=true;return}
-  if(fromHash){cam.x=tgt.x;cam.y=tgt.y;cam.z=tgt.z;dirty=true;reveal();return}
-  for(const q of PLACES)pinEls[q.id].classList.toggle("target",q.id===p.id);
-  document.body.classList.add("diving");
-  flyTo(tgt,1700,()=>{document.body.classList.remove("diving");reveal()});
-  flight.onStep=u=>{mosaic=u>.72?lerp(1,22,smooth(.72,1,u)):1};
-}
-function closePlace(){
-  if(current<0)return;const p=PLACES[current];current=-1;gen++;
-  if(location.hash)history.pushState(null,"",location.pathname+location.search);
-  document.title="Windward · Hawaiian beaches for your Mac";
-  world.classList.remove("ready");
-  animateMosaic(v=>wMosaic=v,1,40,reduce?1:380,()=>{vid.pause();world.classList.remove("on");world.setAttribute("aria-hidden","true");document.body.classList.remove("inworld");
-    mosaic=reduce?1:26;const isle=ISLES[p.isle];
-    flyTo(fitCam(isle.zoom,.14),1300,()=>{mosaic=1;pinEls[p.id].focus({preventScroll:true})});
-    flight.onStep=u=>{mosaic=u<.4?lerp(26,1,smooth(0,.4,u)):1}});
-}
-function animateMosaic(set,a,b,ms,done){const s=performance.now();const f=now=>{const u=clamp((now-s)/ms,0,1);set(Math.round(lerp(a,b,u*u*(3-2*u))));if(u<1)requestAnimationFrame(f);else done&&done()};requestAnimationFrame(f)}
-
-function load(id,myGen){
-  ready=false;vid.pause();
-  // a stand-in while the loop loads: the beach's preview
-  const pre=new Image();pre.src=`previews/${id}.png`;pre.onload=()=>{if(myGen===gen&&!ready)drawCover(pre)};
-  vid.onloadeddata=()=>{if(myGen!==gen)return;ready=true;if(!reduce)vid.play().catch(()=>{})};
-  vid.src=`worlds/${id}.mp4?v=${WORLDS_V}`;vid.load();
-}
-// round again: from the clip's last frame back to its first, faded across so nobody jumps
-vid.addEventListener("ended",()=>{if(current<0)return;fadeCtx.drawImage(wcv,0,0);fadeFrom=performance.now();vid.currentTime=0;vid.play().catch(()=>{})});
-function drawCover(src){ // fill the 640×400 canvas
-  const sw=src.videoWidth||src.naturalWidth||src.width, sh=src.videoHeight||src.naturalHeight||src.height;
-  const s=Math.max(640/sw,400/sh);const dw=sw*s,dh=sh*s;
-  if(wMosaic>1){const w=Math.max(1,Math.round(640/wMosaic)),h=Math.max(1,Math.round(400/wMosaic));wtmp.width=w;wtmp.height=h;
-    wtctx.imageSmoothingEnabled=true;wtctx.drawImage(src,(640-dw)/2/wMosaic,(400-dh)/2/wMosaic,dw/wMosaic,dh/wMosaic);
-    wctx.imageSmoothingEnabled=false;wctx.drawImage(wtmp,0,0,w,h,0,0,640,400)}
-  else{wctx.imageSmoothingEnabled=false;wctx.drawImage(src,(640-dw)/2,(400-dh)/2,dw,dh)}
-}
-function renderDay(now){
-  if(!ready||vid.readyState<2)return;
-  drawCover(vid);
-  const u=(now-fadeFrom)/FADE_MS;
-  if(u<1){wctx.globalAlpha=1-u*u*(3-2*u);wctx.drawImage(fadeCv,0,0);wctx.globalAlpha=1}
-}
-document.getElementById("back").onclick=closePlace;
-document.getElementById("prev").onclick=()=>openPlace((current+PLACES.length-1)%PLACES.length);
-document.getElementById("next").onclick=()=>openPlace((current+1)%PLACES.length);
-addEventListener("keydown",e=>{
-  if(current<0)return;
-  if(e.key==="Escape")closePlace();
-  else if(e.target===document.body&&e.key==="ArrowRight")openPlace((current+1)%PLACES.length);
-  else if(e.target===document.body&&e.key==="ArrowLeft")openPlace((current+PLACES.length-1)%PLACES.length);
-});
-addEventListener("popstate",routeFromHash);
-function routeFromHash(first){const id=location.hash.slice(1);const i=PLACES.findIndex(p=>p.id===id);
-  if(i>=0&&i!==current)openPlace(i,true);else if(i<0&&current>=0)closePlace()}
-
-// ---------------------------------------------------------------------------------------------------------------
-// The loop. The map redraws at ~20 fps when still (it's pixel art; the sea needn't be smoother), every frame while flying.
-let lastMap=0;
-function loop(now){
-  stepFlight(now);
-  const moving=flight||dirty||mosaic>1;
-  if(current<0||!world.classList.contains("ready")){
-    if(moving||now-lastMap>50){draw(now);layoutOverlay();lastMap=now}
-  }
-  if(current>=0)renderDay(now);
-  requestAnimationFrame(loop);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-async function start(){
-  resize();
-  try{const r=await fetch("islands.json");const j=await r.json();
-    rings=j.rings.map(a=>{const o=new Float32Array(a.length);let lon=0,lat=0;for(let i=0;i<a.length;i+=2){lon+=a[i];lat+=a[i+1];o[i]=px(lon/1e4);o[i+1]=py(lat/1e4)}return o});
-  }catch(e){console.error("couldn't load the islands",e)}
-  const h=homeCam();homeZ=()=>homeCam().z;Object.assign(cam,h);
-  tickClock();
-  routeFromHash(true);
-  requestAnimationFrame(loop);
-}
-addEventListener("resize",()=>{const z=cam.z/homeZ();resize();if(current<0&&z<1.2)Object.assign(cam,homeCam());});
-start();
+function schedule() { clearTimeout(timer); if (!still) timer = setTimeout(() => show(at + 1), 8000); }
+document.getElementById("next").onclick = () => show(at + 1);
+document.getElementById("prev").onclick = () => show(at - 1);
+addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(at + 1); if (e.key === "ArrowLeft") show(at - 1); });
+document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(timer) : schedule()));
+new Image().src = src(1);
+schedule();
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-// The Coast menu's map: a small pixel map of the islands, like the one on windward.day. It opens on all the
+// The Coast menu's map: a small pixel map of the islands. It opens on all the
 // islands; pick Oʻahu or Maui and it flies in, and a beach's pin picks that beach. The land is drawn from the
-// same OpenStreetMap coastlines as the site (Resources/Data/islands.json) and coloured the same way: sand at
+// OpenStreetMap coastlines (Resources/Data/islands.json, from tools/islands.py) and coloured like the scenes: sand at
 // the water's edge, windward slopes green and leeward ones dry, reefs and deep water around them.
 
 import Cocoa

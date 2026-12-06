@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""The site's map: the Hawaiian islands' coastlines from OpenStreetMap, joined into rings and simplified to
-site/islands.json (each ring is lon/lat × 10⁴, delta-encoded).
+"""The Coast menu's map: the Hawaiian islands' coastlines from OpenStreetMap, joined into rings and simplified to
+macos/Windward/Data/islands.json (each ring is lon/lat × 10⁴, delta-encoded).
 
-    uv run tools/site/islands.py            fetch (cached in build/site/coast.json) and write the rings
+    uv run tools/islands.py            fetch (cached in build/islands/coast.json) and write the rings
 """
 
 import json
@@ -14,9 +14,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "build/site/coast.json"
-OUT = ROOT / "site/islands.json"
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / "build/islands/coast.json"
+OUT = ROOT / "macos/Windward/Data/islands.json"
 QUERY = '[out:json][timeout:150];way["natural"="coastline"](18.8,-160.6,22.4,-154.7);out geom;'
 ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 TOLERANCE = 0.0006   # degrees, about 60 m: finer than a pixel at the closest the map goes before a beach opens

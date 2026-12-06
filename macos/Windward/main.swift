@@ -555,7 +555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let note = runState().note { menu.addItem(label(note)) }
         menu.addItem(.separator())
 
-        // the beach: one row, today's beach, which opens a pixel map of the islands (as on windward.day) to pick
+        // the beach: one row, today's beach, which opens a pixel map of the islands to pick
         // another, along with "a new beach every day" and shuffle. The map is a panel of its own: a menu keeps
         // trackpad gestures to itself, so the map couldn't be pinched there.
         menu.addItem(header("Beach"))
