@@ -745,8 +745,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showWelcome() }
     }
 
-    /// `defaults write app.windward.wallpaper debugRender /some/folder` draws the menu, the Coast menu and the
-    /// welcome into PNGs there, light and dark, once the shore is up, without opening anything on screen
+    /// `defaults write app.windward.wallpaper debugRender /some/folder` draws the menu, the Coast menu, the
+    /// beach map and the welcome into PNGs there, light and dark, once the shore is up, without opening anything on screen
     /// (see DebugRender). The key is removed once done.
     private func renderForDebugIfAsked() {
         guard let dir = UserDefaults.standard.string(forKey: "debugRender") else { return }
@@ -754,8 +754,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menuNeedsUpdate(menu)
         let place = windows.first { !$0.place.isEmpty }?.place
+        let today = EngineData.resolve(Settings.coast, Daylight.dayKey(Date()))
         DebugRender.all(menu: menu, coast: nil,
-                        welcome: { WelcomeViewController(place: place, close: {}).view }, into: dir)
+                        welcome: { WelcomeViewController(place: place, close: {}).view },
+                        map: { MapPickerView(chosen: Settings.coast, today: today, pick: { _ in }, everyDay: { _ in }, shuffle: {}) },
+                        into: dir)
     }
 
     /// Point at the menu bar icon, since a menu bar app otherwise gives no sign of where it lives.

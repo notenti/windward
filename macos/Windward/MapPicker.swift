@@ -205,15 +205,20 @@ private enum IslandArt {
 
 // MARK: - The view
 
-/// The map, in the panel the menu opens. `pick` gets a beach's id.
+/// The map, in the panel the menu opens, with every beach listed beside it. `pick` gets a beach's id.
 /// Drag to look around; scroll (a mouse wheel), pinch, double-click or the +/− buttons to zoom.
 /// Far out, Oʻahu and Maui have chips that fly in; close in, every beach in view has its pin.
+/// The list and the pins go together: pointing at a beach in either lights up both, and the map flies to it.
+/// ↑ and ↓ step through the beaches, Return picks one.
 @MainActor
 final class MapPickerView: NSView {
     /// Points per art pixel, and the map's size in art pixels.
-    private static let P: CGFloat = 2, artW = 184, artH = 120
+    private static let P: CGFloat = 2, artW = 184, artH = 152
     private static let pad: CGFloat = 12
     private var mapRect: NSRect { NSRect(x: Self.pad, y: Self.pad, width: CGFloat(Self.artW) * Self.P, height: CGFloat(Self.artH) * Self.P) }
+    /// The beaches, by island, to the right of the map.
+    private static let listW: CGFloat = 196, listGap: CGFloat = 10, rowH: CGFloat = 20
+    private var listRect: NSRect { NSRect(x: mapRect.maxX + Self.listGap, y: mapRect.minY, width: Self.listW, height: mapRect.height) }
     private var infoY: CGFloat { mapRect.maxY + 10 }
 
     private static let sun = NSColor(srgbRed: 1, green: 0xc9 / 255.0, blue: 0x6b / 255.0, alpha: 1)
@@ -245,10 +250,11 @@ final class MapPickerView: NSView {
     init(chosen: String, today: String, pick: @escaping (String) -> Void,
          everyDay: @escaping (Bool) -> Void, shuffle: @escaping () -> Void) {
         self.chosen = chosen; self.today = today; self.pick = pick; self.everyDay = everyDay; self.shuffle = shuffle
-        // open on the chosen beach's island; on all of them for any beach
-        let isle = MAP_PLACES[chosen]?.isle
+        // open on the island of the beach that's showing, so its pins are there to pick straight away
+        let isle = MAP_PLACES[chosen]?.isle ?? MAP_PLACES[today]?.isle
         cam = BEACH_ISLES.first { $0.id == isle }.map { Self.camera(for: $0.zoom, pad: 0.08) } ?? Self.home
-        super.init(frame: NSRect(x: 0, y: 0, width: CGFloat(Self.artW) * Self.P + Self.pad * 2, height: CGFloat(Self.artH) * Self.P + Self.pad + 10 + 43 + 12 + Self.footer))
+        super.init(frame: NSRect(x: 0, y: 0, width: CGFloat(Self.artW) * Self.P + Self.pad * 2 + Self.listGap + Self.listW,
+                                 height: CGFloat(Self.artH) * Self.P + Self.pad + 10 + 43 + 12 + Self.footer))
         let y = frame.height - Self.footer + 8
         everyDayBox.state = chosen == "auto" ? .on : .off
         everyDayBox.target = self; everyDayBox.action = #selector(toggleEveryDay)
@@ -265,7 +271,7 @@ final class MapPickerView: NSView {
         addSubview(everyDayBox); addSubview(shuffleButton)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Map of the Hawaiian islands. Pick an island, then a beach.")
+        setAccessibilityLabel("Map of the Hawaiian islands, and a list of the beaches. Up and down arrows step through them; Return picks one.")
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -276,6 +282,25 @@ final class MapPickerView: NSView {
     override var intrinsicContentSize: NSSize { frame.size }
     @objc private func toggleEveryDay() { everyDay(everyDayBox.state == .on) }
     @objc private func shuffleNow() { shuffle() }
+
+    // MARK: the list
+
+    private enum Row { case isle(id: String, name: String), beach(id: String, name: String) }
+    /// Each island with beaches, then its beaches in the menu's order.
+    private static let rows: [Row] = BEACH_ISLES.flatMap { i in
+        [Row.isle(id: i.id, name: i.name)] + COASTS.filter { MAP_PLACES[$0.id]?.isle == i.id }.map { Row.beach(id: $0.id, name: $0.name) }
+    }
+    private static let beachIDs: [String] = rows.compactMap { if case .beach(let id, _) = $0 { return id } else { return nil } }
+    /// Each row's place in the list, top down, with a little room above each island after the first.
+    private var rowRects: [(NSRect, Row)] {
+        var y = listRect.minY, out: [(NSRect, Row)] = []
+        for (n, row) in Self.rows.enumerated() {
+            if case .isle = row, n > 0 { y += 6 }
+            out.append((NSRect(x: listRect.minX, y: y, width: listRect.width, height: Self.rowH), row))
+            y += Self.rowH
+        }
+        return out
+    }
 
     private static func camera(for b: MapBox, pad: Double) -> Cam {
         let w = (b.lon1 - b.lon0) * K, h = b.lat1 - b.lat0
@@ -319,8 +344,8 @@ final class MapPickerView: NSView {
         needsDisplay = true
     }
 
-    private func fly(to target: Cam) {
-        hover = .none
+    private func fly(to target: Cam, keepHover: Bool = false) {
+        if !keepHover { hover = .none }
         flight = (cam, Self.clamped(target), CACurrentMediaTime())
         if timer == nil {
             // the menu tracks the mouse in its own run loop mode, so the timer runs in all common modes
@@ -337,13 +362,24 @@ final class MapPickerView: NSView {
         // zoom in log space, so it's a dive rather than a slide
         cam = Cam(x: f.from.x + (f.to.x - f.from.x) * e, y: f.from.y + (f.to.y - f.from.y) * e,
                   z: exp(log(f.from.z) + (log(f.to.z) - log(f.from.z)) * e))
-        if u >= 1 { cam = f.to; flight = nil; updateHover() }
+        // landed: what's under the pointer now, unless a beach was lit from the list or the keyboard
+        if u >= 1 { cam = f.to; flight = nil; if let m = lastMouse, mapRect.contains(m) { updateHover() } }
         needsDisplay = true
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window == nil { timer?.invalidate(); timer = nil; flight = nil }
+        else { window?.makeFirstResponder(self) } // for the arrow keys and Return
+    }
+
+    /// Bring a beach's pin into view, flying to its island if the map is elsewhere (or too far out to show pins).
+    private func show(beach id: String) {
+        guard let pl = MAP_PLACES[id], let isle = BEACH_ISLES.first(where: { $0.id == pl.isle }) else { return }
+        let target = Self.clamped(Self.camera(for: isle.zoom, pad: 0.08))
+        if let f = flight { if f.to == target { return } }
+        else if isClose && mapRect.insetBy(dx: 14, dy: 14).contains(point(lat: pl.lat, lon: pl.lon)) { return }
+        fly(to: target, keepHover: true)
     }
 
     // MARK: drawing
@@ -394,6 +430,7 @@ final class MapPickerView: NSView {
         NSColor.separatorColor.setStroke()
         let edge = NSBezierPath(roundedRect: mapRect.insetBy(dx: 0.25, dy: 0.25), xRadius: 5, yRadius: 5)
         edge.lineWidth = 0.5; edge.stroke()
+        drawList()
         drawInfo()
         // a line between the map and the choices under it
         NSColor.separatorColor.setFill()
@@ -434,6 +471,39 @@ final class MapPickerView: NSView {
     }
 
     private var marked: String { MAP_PLACES[chosen] != nil ? chosen : today }
+
+    private func drawList() {
+        let rowFont = NSFont.menuFont(ofSize: 13), small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        for (r, row) in rowRects {
+            switch row {
+            case .isle(let id, let name):
+                let on = hover == .isle(id)
+                let t = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
+                                                                             .foregroundColor: on ? NSColor.labelColor : NSColor.secondaryLabelColor])
+                if on { t.append(NSAttributedString(string: "  Show on map", attributes: [.font: small, .foregroundColor: NSColor.secondaryLabelColor])) }
+                t.draw(at: NSPoint(x: r.minX + 8, y: r.midY - t.size().height / 2))
+            case .beach(let id, let name):
+                let on = hover == .beach(id)
+                if on {
+                    NSColor.selectedContentBackgroundColor.setFill()
+                    NSBezierPath(roundedRect: r, xRadius: 4, yRadius: 4).fill()
+                }
+                // the pin, as on the map
+                (on ? NSColor.white : Self.sun).setFill()
+                NSRect(x: r.minX + 9, y: r.midY - 3, width: 6, height: 6).fill()
+                let ink = on ? NSColor.white : NSColor.labelColor
+                let t = NSAttributedString(string: name, attributes: [.font: rowFont, .foregroundColor: ink])
+                t.draw(at: NSPoint(x: r.minX + 22, y: r.midY - t.size().height / 2))
+                // the beach that's on the desktop: a checkmark if you picked it, "today" if it's the day's
+                if id == marked {
+                    let mark = NSAttributedString(string: MAP_PLACES[chosen] != nil ? "✓" : "today",
+                                                  attributes: [.font: small, .foregroundColor: on ? NSColor.white : NSColor.secondaryLabelColor])
+                    let sz = mark.size()
+                    mark.draw(at: NSPoint(x: r.maxX - 8 - sz.width, y: r.midY - sz.height / 2))
+                }
+            }
+        }
+    }
 
     private func drawPins(_ shadow: NSShadow) {
         let view = mapRect.insetBy(dx: -10, dy: -10)
@@ -482,9 +552,9 @@ final class MapPickerView: NSView {
             image = Previews.symbol("plus.magnifyingglass"); title = "Zoom"; sub = "or scroll, pinch or double-click the map"
         case .none:
             if isClose {
-                image = Previews.symbol("mappin.and.ellipse"); title = "Pick a beach"; sub = "Drag to look around, scroll or pinch to zoom"
+                image = Previews.symbol("mappin.and.ellipse"); title = "Pick a beach"; sub = "On the map or in the list · drag to look around"
             } else {
-                image = Previews.symbol("map"); title = "Pick an island"; sub = "or zoom in anywhere"
+                image = Previews.symbol("map"); title = "Pick a beach"; sub = "From the list, or pick an island on the map"
             }
         }
         let y = infoY
@@ -511,6 +581,12 @@ final class MapPickerView: NSView {
 
     /// What's under a point: a control, a beach's pin (the nearest, if close), or an island's chip.
     private func target(at p: NSPoint) -> Hover {
+        if listRect.contains(p) {
+            for (r, row) in rowRects where r.contains(p) {
+                switch row { case .isle(let id, _): return .isle(id); case .beach(let id, _): return .beach(id) }
+            }
+            return .none
+        }
         guard flight == nil, mapRect.contains(p) else { return .none }
         if zoomInRect.contains(p) { return .zoomIn }
         if zoomOutRect.contains(p) { return .zoomOut }
@@ -534,21 +610,26 @@ final class MapPickerView: NSView {
 
     private func updateHover() { hover = dragged ? .none : lastMouse.map(target) ?? .none }
 
-    override func mouseMoved(with event: NSEvent) { lastMouse = convert(event.locationInWindow, from: nil); updateHover() }
+    override func mouseMoved(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        lastMouse = p; updateHover()
+        // pointing at a beach in the list shows it on the map
+        if listRect.contains(p), case .beach(let id) = hover { show(beach: id) }
+    }
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseExited(with event: NSEvent) { lastMouse = nil; hover = .none }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        pressAt = mapRect.contains(p) ? p : nil
+        pressAt = mapRect.contains(p) || listRect.contains(p) ? p : nil
         dragged = false
-        if event.clickCount == 2, pressAt != nil, target(at: p) == .none { zoom(by: 2.2, at: p); pressAt = nil }
+        if event.clickCount == 2, mapRect.contains(p), target(at: p) == .none { zoom(by: 2.2, at: p); pressAt = nil }
     }
 
     override func mouseDragged(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         lastMouse = p
-        guard let start = pressAt else { return }
+        guard let start = pressAt, mapRect.contains(start) else { return }
         if !dragged && hypot(p.x - start.x, p.y - start.y) > 3 { dragged = true; hover = .none }
         if dragged { pan(dx: event.deltaX, dy: event.deltaY) }
     }
@@ -594,5 +675,23 @@ final class MapPickerView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         guard mapRect.contains(p) else { return }
         isClose ? fly(to: Self.home) : zoom(by: 3, at: p)
+    }
+
+    // MARK: the keyboard
+
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) { interpretKeyEvents([event]) } // Escape goes on up to the panel
+    override func moveDown(_ sender: Any?) { step(through: 1) }
+    override func moveUp(_ sender: Any?) { step(through: -1) }
+    override func insertNewline(_ sender: Any?) { if case .beach(let id) = hover { pick(id) } }
+
+    /// The next or previous beach in the list, from the one lit up (or the one showing).
+    private func step(through d: Int) {
+        let ids = Self.beachIDs
+        var current = marked
+        if case .beach(let id) = hover { current = id }
+        let i = ids.firstIndex(of: current).map { ($0 + d + ids.count) % ids.count } ?? 0
+        hover = .beach(ids[i])
+        show(beach: ids[i])
     }
 }

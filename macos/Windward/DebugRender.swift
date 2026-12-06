@@ -1,4 +1,4 @@
-// For looking at the menus and the welcome without opening them: each is drawn off screen into a PNG, in
+// For looking at the menus, the beach map and the welcome without opening them: each is drawn off screen into a PNG, in
 // light and dark. The rows are the menu's own items (their pictures, symbols, checkmarks and titles) laid
 // out like a menu; the menu's frame, background and highlight are AppKit's and only approximated here.
 // Turned on with `defaults write app.windward.wallpaper debugRender /some/folder` (see AppDelegate).
@@ -7,13 +7,14 @@ import Cocoa
 
 @MainActor
 enum DebugRender {
-    static func all(menu: NSMenu, coast: NSMenu?, welcome: () -> NSView, into dir: String) {
+    static func all(menu: NSMenu, coast: NSMenu?, welcome: () -> NSView, map: () -> NSView, into dir: String) {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             guard let appearance = NSAppearance(named: look) else { continue }
             save(rows(menu), appearance: appearance, to: "\(dir)/menu-\(name).png")
             if let coast { save(rows(coast), appearance: appearance, to: "\(dir)/coast-\(name).png") }
             save(welcome(), appearance: appearance, to: "\(dir)/welcome-\(name).png")
+            save(map(), appearance: appearance, to: "\(dir)/map-\(name).png")
         }
         NSLog("Windward: drew the menus and the welcome into %@", dir)
     }

@@ -57,7 +57,7 @@ The first time a shore is on your desktop, a note points at the water-waves icon
 
 | | |
 |---|---|
-| **Beach** | today's beach; click it for a pixel map of the islands, like the one on [windward.day](https://windward.day). Pick Oʻahu or Maui, then a beach's pin. Pinch or scroll to zoom and drag to look around. Under the map: **A new beach every day**, and **Shuffle** to jump to another beach now |
+| **Beach** | today's beach; click it for a pixel map of the islands, like the one on [windward.day](https://windward.day). Every beach is listed beside the map: pick one there or by its pin, and pointing at either shows it on the other. ↑ and ↓ step through the beaches and Return picks one. Pinch or scroll to zoom and drag to look around. Under the map: **A new beach every day**, and **Shuffle** to jump to another beach now |
 | **Weather** | suits the coast, or pin clear, clouds, morning fog, overcast, showers or storm |
 | **Play the day's happenings** | one day's happenings, the quiet stretches between them skipped |
 | **Show conditions on the desktop** | the beach, light, weather, sunrise and sunset, crowd and tide in a corner of the desktop (and the scene's clock while a day plays) |
