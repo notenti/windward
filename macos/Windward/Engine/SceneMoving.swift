@@ -382,7 +382,7 @@ extension Scene {
             func outside(_ q: P2) -> Bool { q.x < 2 || q.y < 2 || q.x > Wd - 3 || q.y > Hd - 3 }
             if ln.kind == "service" || ln.L < 30 || !outside(ln.pts[0]) || !outside(ln.pts[ln.pts.count - 1]) { continue }
             let v = (ln.kind == "minor" ? range(4.5, 7) : range(8, 12)) / mpp * 0.8
-            let n = Int(Num.round(ln.L / (ln.kind == "minor" ? 150 : 50) * (ST["traffic"].num ?? 1) * (0.7 + R() * 0.6)))
+            let n = Int(Num.round(ln.L / (ln.kind == "minor" ? 150 : 50) * ln.share * (ST["traffic"].num ?? 1) * (0.7 + R() * 0.6)))
             for k in 0..<max(0, n) {
                 let s0 = (Double(k) + R() * 0.6) / Double(max(1, n)) * ln.L, c = CARC[pickI(CARC.count)], vis = R()
                 cars.append(Car(lane: li, s0: s0, v: v, c: c, vis: vis))
@@ -587,7 +587,7 @@ extension Scene {
             if T[i] == 0 || T[i] == 7 || over[i] != 0 || taken.contains(cell) { return }
             taken.insert(cell); streetLamps.append(P2(X, Y))
         }
-        for ln in lanes where ln.L > gap {
+        for ln in lanes where ln.L > gap && ln.kerb {
             var d = gap * 0.5
             while d < ln.L {
                 var k = 1
