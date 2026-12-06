@@ -30,7 +30,7 @@ let COASTS: [(id: String, name: String, place: String)] = [
     ("waianapanapa", "Waiʻānapanapa", "Hāna Coast · Maui"),
 ]
 let WEATHERS: [(id: String, name: String)] = [
-    ("auto", "Suits the coast"), ("clear", "Clear"), ("clouds", "Afternoon clouds"), ("marine", "Morning fog"),
+    ("auto", "Suits the beach"), ("clear", "Clear"), ("clouds", "Afternoon clouds"), ("marine", "Morning fog"),
     ("overcast", "Overcast"), ("showers", "Passing showers"), ("storm", "Afternoon storm"),
 ]
 let PIXEL_SIZES: [(scale: Int, name: String)] = [(6, "Chunky"), (4, "Standard"), (3, "Fine")]
@@ -550,7 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // what's on the desktop now, and anything that stops it running as chosen
         let showing = windows.first { !$0.place.isEmpty }
-        menu.addItem(label(showing?.place ?? "Building your shore…", bold: true))
+        menu.addItem(label(showing?.place ?? "Building your beach…", bold: true))
         if let showing { menu.addItem(label(showing.conditions)) }
         if let note = runState().note { menu.addItem(label(note)) }
         menu.addItem(.separator())
@@ -579,10 +579,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(header("Watch"))
         // while a day is playing, the one thing to offer is a way to stop it
         switch preview {
-        case .highlights: menu.addItem(item("Stop the highlights", #selector(playHighlights(_:)), nil, false))
+        case .highlights: menu.addItem(stopTop(item("Stop the highlights", #selector(playHighlights(_:)), nil, false)))
         case .none:
-            let watchTop = item("Play the day's happenings", #selector(playHighlights(_:)), nil, false)
-            watchTop.image = NSImage(systemSymbolName: "play.circle", accessibilityDescription: nil)
+            let watchTop = item("Play the day's highlights", #selector(playHighlights(_:)), nil, false)
+            watchTop.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: nil)
+            watchTop.toolTip = "A whole day at this beach in a few minutes, then back to now"
             menu.addItem(watchTop)
         }
         let hud = item("Show conditions on the desktop", #selector(toggleHUD(_:)), nil, Settings.hud)
@@ -590,15 +591,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hud.toolTip = "The beach, the light, weather, sunrise and sunset, the crowd and the tide, in the corner of the desktop"
         menu.addItem(hud)
         let pause = item(userPaused ? "Resume" : "Pause", #selector(togglePause(_:)), nil, false)
-        pause.image = NSImage(systemSymbolName: userPaused ? "play" : "pause", accessibilityDescription: nil)
+        pause.image = NSImage(systemSymbolName: userPaused ? "play.circle" : "pause.circle", accessibilityDescription: nil)
         menu.addItem(pause)
         menu.addItem(.separator())
         let settings = item("Settings…", #selector(showSettings(_:)), nil, false)
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         settings.keyEquivalent = ","
         menu.addItem(settings)
-        menu.addItem(item("About Windward", #selector(showAbout(_:)), nil, false))
-        menu.addItem(NSMenuItem(title: "Quit Windward", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let about = item("About Windward", #selector(showAbout(_:)), nil, false)
+        about.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
+        menu.addItem(about)
+        let quit = NSMenuItem(title: "Quit Windward", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
+        menu.addItem(quit)
     }
 
     /// A line of information at the top of the menu: not clickable, and in full-strength text. A disabled
@@ -642,6 +647,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         i.attributedTitle = title
         i.image = symbol.map(Previews.symbol) ?? Previews.coast(id)
         i.toolTip = "\(name) · \(place)"
+        return i
+    }
+    private func stopTop(_ i: NSMenuItem) -> NSMenuItem {
+        i.image = NSImage(systemSymbolName: "stop.circle", accessibilityDescription: nil)
         return i
     }
     private func submenu(_ title: String, _ sub: NSMenu) -> NSMenuItem {
@@ -729,7 +738,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // a menu bar app isn't active, so bring it forward or the panel opens behind other windows
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "Living pixel-art coastlines for your desktop.\ngithub.com/notenti/windward"),
+            .credits: NSAttributedString(string: "Procedurally generated beaches for your desktop.\nwindward.day"),
         ])
     }
 
@@ -843,7 +852,7 @@ enum LoginItem {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Couldn't change Open at Login"
+            alert.messageText = "Couldn't change the login setting"
             alert.informativeText = "\(error.localizedDescription)\n\nYou can add Windward in System Settings › General › Login Items."
             alert.runModal()
         }

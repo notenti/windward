@@ -67,6 +67,8 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 .dl:hover{transform:translate(-2px,-2px);box-shadow:0 0 0 3px var(--edge),8px 8px 0 3px rgba(4,20,44,.55)}
 .dl:active{transform:translate(4px,4px);box-shadow:0 0 0 3px var(--edge),2px 2px 0 3px rgba(4,20,44,.55)}
 .req{font:400 14px/1.4 var(--sans);color:var(--ink-dim)}
+.req a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.req a:hover{color:var(--ink)}
 
 /* which beach this is, and the next one */
 .where{position:fixed;left:var(--gutter);bottom:max(20px,env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:6px}
@@ -100,7 +102,7 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
       <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
       Download for Mac
     </a>
-    <span class="req">Free · macOS 13 or later</span>
+    <span class="req">Free · macOS 13 or later · <a href="https://github.com/notenti/windward#install">How to install</a></span>
   </div>
 </main>
 
