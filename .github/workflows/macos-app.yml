@@ -5,6 +5,9 @@ on:
     branches: [main]
     tags: ["v*"]
     paths: ["macos/**", ".github/workflows/macos-app.yml"]
+  # build a pull request that touches the app, so a broken build shows before it reaches main
+  pull_request:
+    paths: ["macos/**", ".github/workflows/macos-app.yml"]
   workflow_dispatch:
     inputs:
       release:
