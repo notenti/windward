@@ -45,7 +45,8 @@
       "fauna": {"kolea":1,"myna":1,"dove":1,"pigeon":1,"mongoose":0.4},
       "people": {"swimmers":18,"snorkelers":2,"walkers":14,"surfers":10},
       "surf": 0.9,
-      "wx": {"clear":5,"clouds":4,"overcast":0.5,"rain":0.6}
+      "wx": {"clear":5,"clouds":4,"overcast":0.5,"rain":0.6},
+      "sky": {"size":1.0,"stretch":1.5,"cover":0.9,"drift":0.9}
     },
     "hanauma": {
       "name": "Hanauma Bay",
@@ -81,7 +82,8 @@
       "fauna": {"kolea":0.8,"myna":0.8,"dove":0.8,"mongoose":0.5},
       "people": {"swimmers":8,"snorkelers":24,"walkers":7,"surfers":0},
       "surf": 0.35,
-      "wx": {"clear":6,"clouds":3,"rain":0.4}
+      "wx": {"clear":6,"clouds":3,"rain":0.4},
+      "sky": {"size":0.8,"stretch":1.3,"cover":0.75,"drift":1.0}
     },
     "lanikai": {
       "name": "Lanikai Beach",
@@ -116,7 +118,8 @@
       "fauna": {"kolea":0.8,"myna":0.8,"dove":0.8,"cardinal":0.8,"mongoose":0.3},
       "people": {"swimmers":10,"snorkelers":2,"walkers":9,"surfers":0,"dogs":0.4},
       "surf": 0.35,
-      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2}
+      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2},
+      "sky": {"size":0.75,"stretch":1.9,"cover":1.15,"drift":1.3}
     },
     "makapuu": {
       "name": "Makapuʻu Beach",
@@ -159,7 +162,8 @@
       "fauna": {"kolea":0.8,"myna":0.6,"dove":0.6,"mongoose":0.4},
       "people": {"swimmers":5,"snorkelers":0,"walkers":6,"surfers":9},
       "surf": 1.7,
-      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2}
+      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2},
+      "sky": {"size":0.7,"stretch":2.1,"cover":1.1,"drift":1.5}
     },
     "waimea": {
       "name": "Waimea Bay",
@@ -196,7 +200,8 @@
       "fauna": {"kolea":0.8,"myna":0.8,"dove":0.8,"cardinal":0.5,"heron":1,"gallinule":1,"aama":2.5,"mongoose":0.4},
       "people": {"swimmers":12,"snorkelers":3,"walkers":8,"surfers":5},
       "surf": 1.3,
-      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8}
+      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8},
+      "sky": {"size":1.2,"stretch":1.4,"cover":1.0,"drift":1.0}
     },
     "pipeline": {
       "name": "ʻEhukai · Pipeline",
@@ -231,7 +236,8 @@
       "fauna": {"kolea":1,"myna":0.8,"dove":0.8,"cardinal":0.5,"mongoose":0.3},
       "people": {"swimmers":3,"snorkelers":0,"walkers":11,"surfers":16},
       "surf": 2.1,
-      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8}
+      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8},
+      "sky": {"size":1.15,"stretch":1.5,"cover":1.05,"drift":1.1}
     },
     "laniakea": {
       "name": "Laniākea",
@@ -268,7 +274,8 @@
       "fauna": {"kolea":0.5,"myna":0.6,"dove":0.6,"mongoose":0.3},
       "people": {"swimmers":4,"snorkelers":4,"walkers":10,"surfers":7},
       "surf": 1.3,
-      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8}
+      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.8},
+      "sky": {"size":1.25,"stretch":1.35,"cover":1.0,"drift":1.0}
     },
     "mokuleia": {
       "name": "Mokulēʻia",
@@ -306,7 +313,8 @@
       "fauna": {"kolea":0.8,"myna":0.4,"horse":0.8,"francolin":0.5,"mongoose":0.4},
       "people": {"swimmers":2,"snorkelers":1,"walkers":5,"surfers":2,"dogs":0.6},
       "surf": 1,
-      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.6}
+      "wx": {"clear":5,"clouds":4,"overcast":0.6,"rain":0.6},
+      "sky": {"size":1.1,"stretch":1.2,"cover":0.85,"drift":0.8}
     },
     "kaanapali": {
       "name": "Kāʻanapali Beach",
@@ -336,7 +344,8 @@
       "fauna": {"kolea":1,"myna":1,"dove":1,"cardinal":1,"egret":0.6,"aama":3.5,"mongoose":0.2},
       "people": {"swimmers":13,"snorkelers":7,"walkers":12,"surfers":1},
       "surf": 0.7,
-      "wx": {"clear":7,"clouds":3,"overcast":0.4,"rain":0.3}
+      "wx": {"clear":7,"clouds":3,"overcast":0.4,"rain":0.3},
+      "sky": {"size":1.4,"stretch":1.1,"cover":0.8,"drift":0.7}
     },
     "napili": {
       "name": "Nāpili Bay",
@@ -371,7 +380,8 @@
       "fauna": {"kolea":0.8,"myna":0.8,"dove":0.8,"cardinal":0.8,"aama":6,"mongoose":0.2},
       "people": {"swimmers":10,"snorkelers":8,"walkers":7,"surfers":1},
       "surf": 0.6,
-      "wx": {"clear":7,"clouds":3,"overcast":0.4,"rain":0.3}
+      "wx": {"clear":7,"clouds":3,"overcast":0.4,"rain":0.3},
+      "sky": {"size":1.35,"stretch":1.15,"cover":0.85,"drift":0.75}
     },
     "makena": {
       "name": "Mākena · Big Beach",
@@ -408,7 +418,8 @@
       "fauna": {"kolea":0.8,"francolin":1,"deer":0.8,"myna":0.6,"dove":0.8,"mongoose":0.5},
       "people": {"swimmers":7,"snorkelers":0,"walkers":9,"surfers":7},
       "surf": 1.6,
-      "wx": {"clear":8,"clouds":2,"overcast":0.3,"rain":0.2}
+      "wx": {"clear":8,"clouds":2,"overcast":0.3,"rain":0.2},
+      "sky": {"size":1.5,"stretch":1.0,"cover":0.8,"drift":0.6}
     },
     "hookipa": {
       "name": "Hoʻokipa",
@@ -445,7 +456,8 @@
       "fauna": {"kolea":0.8,"myna":0.6,"dove":0.6,"mongoose":0.3},
       "people": {"swimmers":2,"snorkelers":0,"walkers":9,"surfers":9},
       "surf": 1.6,
-      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2}
+      "wx": {"clear":4,"clouds":4,"overcast":1,"rain":1.2},
+      "sky": {"size":0.75,"stretch":2.0,"cover":1.15,"drift":1.6}
     },
     "waianapanapa": {
       "name": "Waiʻānapanapa",
@@ -483,7 +495,8 @@
       "fauna": {"aamaRed":7,"kolea":0.5,"myna":0.4,"dove":0.4,"mongoose":0.3},
       "people": {"swimmers":2,"snorkelers":0,"walkers":9,"surfers":0},
       "surf": 1.2,
-      "wx": {"clear":3,"clouds":4,"overcast":1.5,"rain":2}
+      "wx": {"clear":3,"clouds":4,"overcast":1.5,"rain":2},
+      "sky": {"size":1.6,"stretch":1.3,"cover":1.3,"drift":0.9}
     }
   },
   "tods": {

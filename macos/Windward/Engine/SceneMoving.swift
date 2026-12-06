@@ -530,10 +530,19 @@ extension Scene {
 
     // MARK: - cloud and fog fields
 
+    /// how big this coast's clouds are (1 is the usual size)
+    var skySize: Double { min(1.8, max(0.5, B["sky"]["size"].num ?? 1)) }
+    /// how drawn out along the wind they are (how much faster the noise changes across the wind than along it)
+    var skyStretch: Double { min(3, max(0.7, B["sky"]["stretch"].num ?? 1.5)) }
+    /// more or less cloud than the weather alone gives
+    var skyCover: Double { min(1.6, max(0.4, B["sky"]["cover"].num ?? 1)) }
+    /// how fast the clouds cross
+    var skyDrift: Double { min(2.5, max(0.3, B["sky"]["drift"].num ?? 1)) }
+
     nonisolated(unsafe) static var texCache: [String: NoiseTex] = [:]
 
     func makeTex(_ scaleX: Double, _ scaleY: Double, _ seedOff: Double) -> NoiseTex {
-        let key = "\(sd):\(W):\(H):\(seedOff)"
+        let key = "\(sd):\(W):\(H):\(seedOff):\(scaleX):\(scaleY)"
         if let t = Scene.texCache[key] { return t }
         let TEXP = 16.0, TSTEP = 2.0
         let TW = Num.round(TEXP / scaleX), tw = Int((TW / TSTEP).rounded(.up)), pad = (40 * FQ).rounded(.up)
@@ -551,7 +560,9 @@ extension Scene {
         for pl in palms { for st in 0..<7 { _ = palmSprite(pl, st) } }
         // live wallpapers can turn on cloud or fog at any hour
         let cs = 0.010 / FQ
-        cloudTex = makeTex(cs, cs * 1.5, 90)
+        // each coast has its own sky: small trade-wind puffs drawn out in streets on the windward side,
+        // fewer, bigger clouds in the lee (see sky in coasts.json)
+        cloudTex = makeTex(cs / skySize, cs * skyStretch / skySize, 90)
         fogTex = makeTex(cs * 1.3, cs * 2.2, 92)
     }
 
