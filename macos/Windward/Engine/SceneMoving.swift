@@ -477,6 +477,40 @@ extension Scene {
         return (ids, cols)
     }
 
+    /// The shadow of a palm's crown in pose st for the sun's shadow vector sv: the pixels it falls on and how
+    /// deep, worked out as shadowMask does (on the first thing in the way, paler further off, softer at its
+    /// edge), and kept until the sun moves.
+    func palmShadow(_ pl: Palm, _ st: Int, _ sv: RGB) -> [(Int32, Float)] {
+        let key = "\(Int(Num.round(sv.x * 16))),\(Int(Num.round(sv.y * 16)))"
+        if pl.shadeFor != key { pl.shadeFor = key; pl.shades.removeAll(keepingCapacity: true) }
+        if let s = pl.shades[st] { return s }
+        let k = Float(pl.h * 2.2 * 0.96), sx = Float(sv.x), sy = Float(sv.y), len = (sx * sx + sy * sy).squareRoot()
+        var deep: [Int32: Float] = [:]
+        let steps = max(1, Int((len * k).rounded(.up))), dx = sx * k / Float(steps), dy = sy * k / Float(steps)
+        let own = Set(palmSprite(pl, st).0)
+        for id in own {
+            let cx = Float(id % W), cy = Float(id / W)
+            var t = 1
+            while t <= steps {
+                let X = (cx + dx * Float(t)).rounded(), Y = (cy + dy * Float(t)).rounded()
+                if X < 0 || Y < 0 || X >= Float(W) || Y >= Float(H) { break }
+                let i = Int(Y) * W + Int(X), z = k * (1 - Float(t) / Float(steps))
+                let far = len * k * Float(t) / Float(steps), s = 1 - 0.35 * min(1, far / 40)
+                if !own.contains(i) && floatH[i] > 0 && floatH[i] >= z && floatH[i] < k - 0.3 { deep[Int32(i)] = max(deep[Int32(i)] ?? 0, s); break }
+                if !own.contains(i) && topH[i] >= z { if topH[i] < k - 0.02 && floatH[i] <= topH[i] { deep[Int32(i)] = max(deep[Int32(i)] ?? 0, s) }; break }
+                t += 1
+            }
+        }
+        // three-quarters strength, half that along the edge (as the fixed shadows are)
+        let out = deep.map { (i, s) -> (Int32, Float) in
+            let x = Int(i) % W, y = Int(i) / W
+            let edge = x == 0 || y == 0 || x == W - 1 || y == H - 1 || deep[i - 1] == nil || deep[i + 1] == nil || deep[i - Int32(W)] == nil || deep[i + Int32(W)] == nil
+            return (i, s * (edge ? 0.375 : 0.75))
+        }
+        pl.shades[st] = out
+        return out
+    }
+
     // MARK: - cloud and fog fields
 
     nonisolated(unsafe) static var texCache: [String: NoiseTex] = [:]

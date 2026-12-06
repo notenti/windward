@@ -89,6 +89,16 @@ extension Scene {
     /// out of sight. A crown or a canopy catches the shadows of taller things only; its own and lower ones pass
     /// beneath it.
     func shadowMask(_ sv: RGB, into m: inout [UInt8]) {
+        // shadows are gentle: three-quarters strength, and the pixel along each one's edge half that, so it
+        // softens into the ground rather than being cut out of it
+        defer {
+            let src = m
+            for i in 0..<N where src[i] > 0 {
+                let x = i % W, y = i / W
+                let edge = x == 0 || y == 0 || x == W - 1 || y == H - 1 || src[i - 1] == 0 || src[i + 1] == 0 || src[i - W] == 0 || src[i + W] == 0
+                m[i] = UInt8(Float(src[i]) * (edge ? 0.375 : 0.75))
+            }
+        }
         if m.count != N { m = [UInt8](repeating: 0, count: N) } else { for i in 0..<N { m[i] = 0 } }
         let sx = Float(sv.x), sy = Float(sv.y), len = (sx * sx + sy * sy).squareRoot(), Wf = Float(W), Hf = Float(H)
         casters.withUnsafeBufferPointer { cs in
@@ -111,13 +121,16 @@ extension Scene {
                                 let X = (c.x + dx * Float(t)).rounded(), Y = (c.y + dy * Float(t)).rounded()
                                 if X < 0 || Y < 0 || X >= Wf || Y >= Hf { break }
                                 let i = Int(Y) * W + Int(X), z = k * (1 - Float(t) / Float(steps))
+                                // and paler further from what casts it, where more of the sky gets in
+                                let far = len * k * Float(t) / Float(steps)
+                                let s = UInt8(Float(c.s) * (1 - 0.35 * min(1, far / 40)))
                                 if i != own && fl[i] > 0 && fl[i] >= z && fl[i] < k - 0.02 {
-                                    if M[i] < c.s { M[i] = c.s }   // a lower canopy catches it
+                                    if M[i] < s { M[i] = s }   // a lower canopy catches it
                                     break
                                 }
                                 if i != own && top[i] >= z {
                                     // on whatever stands here, unless that's out of sight under a canopy over it
-                                    if top[i] < k - 0.02 && fl[i] <= top[i] && M[i] < c.s { M[i] = c.s }
+                                    if top[i] < k - 0.02 && fl[i] <= top[i] && M[i] < s { M[i] = s }
                                     break
                                 }
                                 t += 1
