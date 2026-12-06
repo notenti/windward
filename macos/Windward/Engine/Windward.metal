@@ -209,47 +209,33 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
     shadowK *= (1.0 - float(Lmid[i] >> 24) / 255.0) * (1.0 - float(Ltop[i] >> 24) / 255.0);
     c = over(c, Ltop[i]);
 
-    // --- clouds, their shadows and fog, in 2×2 blocks ---
+    // --- cloud shadows and fog ---
+    // Only a cloud's shadow is drawn, not the cloud: the view is from below the clouds, close enough to see
+    // people on their towels, and a cloud drawn over them would hide the place and read as a second layer
+    // moving across it. The shadow drifting over sand, roofs and trees is enough to say the sky is there.
     const float cloudAmt = U[U_cloudAmt], fogAmt = U[U_fogAmt];
-    float cloudHere = 0.0;
     if (cloudAmt > 0.01 || fogAmt > 0.01) {
         const float X = float(x & ~1), Y = float(y & ~1);
-        float shade = 0, cloud = 0, fog = 0;
+        const float bz = bay(x, y);
         if (cloudAmt > 0.01) {
             const float ct = (1.0 - cloudAmt) * 0.22, TW = U[U_cTW], pad = U[U_cpad];
             const int tw = int(U[U_ctw]), th = int(U[U_cth]);
-            const float n = texAt(cloudT, X - U[U_cWind], Y, TW, tw, th, pad);
-            const float ns = texAt(cloudT, X - U[U_svx] - U[U_cWind], Y - U[U_svy], TW, tw, th, pad);
-            shade = ns > 0.57 + ct ? min(1.0, (ns - 0.57 - ct) * 8.0) : 0.0;
-            cloud = n > 0.63 + ct ? min(0.9, (n - 0.63 - ct) * 5.0) : 0.0;
+            // on land only: here darker water already means deeper water or reef, so a cloud's shadow on the
+            // sea reads as the seabed rather than a shadow. The sea is left as it is.
+            if (dn < 0.0) {
+                const float ns = texAt(cloudT, float(x) - U[U_svx] - U[U_cWind], float(y) - U[U_svy], TW, tw, th, pad);
+                const float shade = ns > 0.57 + ct ? min(1.0, (ns - 0.57 - ct) * 8.0) : 0.0;
+                // one flat shade a little lighter than a roof's (the sky still lights the ground under a cloud),
+                // with one narrow dithered band at its edge, the way the shadows of things are drawn
+                if (shade > 0.5 || (shade > 0.0 && shade * 2.0 > bz)) { shadowK = max(shadowK, 0.45); sheen *= 0.6; }
+            }
         }
         if (fogAmt > 0.01) {
             const float n = texAt(fogT, X - U[U_fWind], Y, U[U_fTW], int(U[U_ftw]), int(U[U_fth]), U[U_fpad]);
-            fog = clamp(fogAmt * 0.55 + (n - 0.45) * 1.4 * min(1.0, fogAmt * 1.8), 0.0, 0.92);
-        }
-        const float bz = bay(x, y);
-        // a cloud's shadow is lighter than a roof's: the sky still lights the ground under it
-        if (shade > 0.0 && shade * 0.9 > bz) { shadowK = max(shadowK, 0.5); sheen *= 0.6; }
-        sheen *= (1.0 - cloud) * (1.0 - fog);
-        if (fog > 0.0) {
+            const float fog = clamp(fogAmt * 0.55 + (n - 0.45) * 1.4 * min(1.0, fogAmt * 1.8), 0.0, 0.92);
+            sheen *= 1.0 - fog;
             const float f = floor(fog * (T[i] != 0 ? 0.75 : 1.0) * 6.0 + bz) / 6.0;
             if (f > 0.0) c = mixP(c, float3(U[U_fogR], U[U_fogG], U[U_fogB]), f);
-        }
-        if (cloud > 0.0) {
-            // lit from the side the sun is on: a bright edge facing it, a greyer underside behind the thick of
-            // the cloud, and the colour of a low sun or the afterglow over all of it
-            const float TW = U[U_cTW], pad = U[U_cpad];
-            const int tw = int(U[U_ctw]), th = int(U[U_cth]);
-            const float n0 = texAt(cloudT, X - U[U_cWind], Y, TW, tw, th, pad);
-            const float nt = texAt(cloudT, X - U[U_svx] * 0.15 - U[U_cWind], Y - U[U_svy] * 0.15, TW, tw, th, pad);
-            const float side = clamp((n0 - nt) * 8.0, -1.0, 1.0);
-            const float3 warmC = float3(U[U_warmR], U[U_warmG], U[U_warmB]);
-            float3 cc = side > 0.0 ? mix(float3(250, 250, 252), warmC, min(1.0, U[U_warm] * (0.5 + side))) : mix(float3(250, 250, 252), float3(168, 174, 196), -side * 0.55);
-            cc = mix(cc, warmC, U[U_warm] * 0.4);
-            // a thin veil the place shows through, so it never hides much of what's going on
-            if (cloud > bz * 0.9) c = mixP(c, cc, 0.45);
-            else if (cloud * 1.6 > bz) c = mixP(c, cc, 0.2);
-            cloudHere = cloud;
         }
     }
     c = over(c, Lrain[i]);
@@ -296,7 +282,7 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
     }
     if (sheen > 0.0) c = mixP(c, float3(U[U_sheenR], U[U_sheenG], U[U_sheenB]), min(0.5, sheen));
     // lightning lights up the clouds it's in, and the ground less
-    if (U[U_lightning] > 0.5) c = floor(min(float3(255), c * 1.15 + float3(40, 42, 50) + cloudHere * float3(160, 162, 180)));
+    if (U[U_lightning] > 0.5) c = floor(min(float3(255), c * 1.15 + float3(40, 42, 50)));
 
     // --- lights, glowing wave crests, fireworks ---
     c = over(c, Llights[i]);
