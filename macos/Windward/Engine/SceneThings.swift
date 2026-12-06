@@ -16,7 +16,12 @@ let CARC: [RGB] = [RGB(236, 236, 232), RGB(30, 32, 38), RGB(170, 176, 184), RGB(
 /// A light that comes on at dusk: a lamp, a window (which may stay dark) or a string of party lights.
 struct SceneLight { var x, y: Double; var window = false; var on = true; var string = false }
 /// A road lane or a footpath as a polyline with its running length.
-struct PathLine { var pts: [P2]; var cum: [Double]; var L: Double; var kind = "" }
+struct PathLine {
+    var pts: [P2]; var cum: [Double]; var L: Double; var kind = ""
+    /// a road lane's share of the traffic going its way (a road with two lanes each way gives each half), and
+    /// whether it's the lane beside the kerb
+    var share = 1.0, kerb = true
+}
 /// A beach umbrella someone brought: where its pole goes in, how big it opens, its fabric and how it's turned.
 struct Umbrella { var cx, cy, r: Double; var fab: [RGB]; var off: Double }
 /// A folding beach chair someone brought, set up beside their towel.
@@ -345,10 +350,10 @@ extension Scene {
         }
         let px = { (m: Double) in m / self.mpp }
         // roads: sidewalks first, then asphalt, then paint
-        struct Road { var kind: String; var pts: [P2]; var w: Double }
+        struct Road { var kind: String; var pts: [P2]; var w: Double; var nl: Int }
         let roads: [Road] = data["roads"].array.map { r in
             let a = r.array, kind = a[0].str ?? "", nl = a[1].num ?? 0
-            return Road(kind: kind, pts: P(a[2...]), w: px(kind.hasPrefix("major") ? max(2, nl) * 3.4 + 1 : kind == "minor" ? 6.4 : 4.2))
+            return Road(kind: kind, pts: P(a[2...]), w: px(kind.hasPrefix("major") ? max(2, nl) * 3.4 + 1 : kind == "minor" ? 6.4 : 4.2), nl: max(1, Int(nl)))
         }
         for rd in roads where rd.kind != "service" && rd.kind != "aisle" {
             strokeLine(rd.pts, rd.w + px(3.4)) { x, y in
@@ -369,17 +374,35 @@ extension Scene {
             if inB(X, Y) && T[Int(Y) * W + Int(X)] == 6 { base[Int(Y) * W + Int(X)] = Colour.pack(c) }
         }
         for rd in roads {
-            if rd.kind == "major" {
-                walkLine(rd.pts) { x, y, nx, ny, _ in
-                    paint(x + nx * 0.6, y + ny * 0.6, RGB(236, 196, 64)); paint(x - nx * 0.6, y - ny * 0.6, RGB(236, 196, 64))
-                    for sg in [-1.0, 1.0] { paint(x + nx * sg * (rd.w / 2 - 1.2), y + ny * sg * (rd.w / 2 - 1.2), RGB(226, 226, 220)) }
-                }
-            } else if rd.kind == "major1" {
-                walkLine(rd.pts) { x, y, _, _, a in if Num.mod((a / 4).rounded(.down), 2) == 0 { paint(x, y, RGB(226, 226, 220)) } }
-            }
             if rd.kind == "aisle" { continue }
-            // drive on the right: one lane each way unless one-way
-            func ln(_ pts: [P2], _ off: Double) -> PathLine {
+            // drive on the right. A major road has its lanes (as many as fit, no narrower than a car and a gap
+            // between them): a one-way road's spread across all of it, a two-way road's split either side of
+            // the middle; any other road has one lane each way (at least 2 out from the middle, so two cars pass
+            // each other even where the road is drawn narrow)
+            let major = rd.kind.hasPrefix("major"), oneWay = rd.kind == "major1", usable = rd.w - px(1)
+            var offs: [Double], laneW = 0.0
+            if oneWay {
+                let n = max(1, min(rd.nl, Int((usable / 4).rounded(.down))))
+                laneW = usable / Double(max(2, n))
+                offs = (0..<n).map { (Double($0) - Double(n - 1) / 2) * laneW }
+            } else if major {
+                let m = max(1, min(max(1, rd.nl / 2), Int((usable / 2 / 4).rounded(.down))))
+                laneW = usable / 2 / Double(m)
+                offs = (0..<m).map { max(2, (Double($0) + 0.5) * laneW) }
+            } else {
+                offs = [max(rd.w / 4, 2)]
+            }
+            // the paint: lines between lanes going the same way, a double yellow down the middle of a two-way road
+            if major {
+                let dashes = oneWay ? (1..<max(1, offs.count)).map { (Double($0) - Double(offs.count) / 2) * laneW }
+                    : (1..<max(1, offs.count)).flatMap { [Double($0) * laneW, -Double($0) * laneW] }
+                walkLine(rd.pts) { x, y, nx, ny, a in
+                    if !oneWay { paint(x + nx * 0.6, y + ny * 0.6, RGB(236, 196, 64)); paint(x - nx * 0.6, y - ny * 0.6, RGB(236, 196, 64)) }
+                    for sg in [-1.0, 1.0] { paint(x + nx * sg * (rd.w / 2 - 1.2), y + ny * sg * (rd.w / 2 - 1.2), RGB(226, 226, 220)) }
+                    if Num.mod((a / 4).rounded(.down), 2) == 0 { for d in dashes { paint(x + nx * d, y + ny * d, RGB(226, 226, 220)) } }
+                }
+            }
+            func ln(_ pts: [P2], _ off: Double, kerb: Bool) -> PathLine {
                 var q: [P2] = []
                 for k in 0..<pts.count {
                     let a = pts[max(0, k - 1)], b = pts[min(pts.count - 1, k + 1)]
@@ -387,11 +410,13 @@ extension Scene {
                     q.append(P2(pts[k].x - (b.y - a.y) / L * off, pts[k].y + (b.x - a.x) / L * off))
                 }
                 let cum = cumulative(q)
-                return PathLine(pts: q, cum: cum, L: cum[cum.count - 1], kind: rd.kind)
+                return PathLine(pts: q, cum: cum, L: cum[cum.count - 1], kind: rd.kind, share: 1 / Double(offs.count), kerb: kerb)
             }
-            // (at least 2 out from the middle, so two cars pass each other even where the road is drawn narrow)
-            let side = max(rd.w / 4, 2)
-            if rd.kind == "major1" { lanes.append(ln(rd.pts, 0)) } else { lanes.append(ln(rd.pts, side)); lanes.append(ln(rd.pts.reversed(), side)) }
+            for (k, off) in offs.enumerated() {
+                let kerb = k == offs.count - 1 || (oneWay && k == 0)
+                lanes.append(ln(rd.pts, off, kerb: kerb))
+                if !oneWay { lanes.append(ln(rd.pts.reversed(), off, kerb: kerb)) }
+            }
         }
         // footpaths and beach walks (never across the sand or the sea)
         for pa in data["paths"].array {
