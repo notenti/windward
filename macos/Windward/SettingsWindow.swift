@@ -92,7 +92,7 @@ final class WelcomePanel: NSPanel {
     private let controller: NSViewController
     private var clicksElsewhere: Any?
 
-    init(content: NSViewController, below button: NSStatusBarButton) {
+    init(content: NSViewController, below button: NSStatusBarButton, title: String = "Welcome to Windward") {
         controller = content
         super.init(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         isFloatingPanel = true
@@ -103,7 +103,7 @@ final class WelcomePanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        title = "Welcome to Windward" // not drawn; it's what VoiceOver calls the window
+        self.title = title // not drawn; it's what VoiceOver calls the window
 
         // the popover look: the system's popover material, rounded
         let card = NSVisualEffectView()
@@ -139,13 +139,15 @@ final class WelcomePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { close() }
 
-    func present() {
+    /// `announce`: what VoiceOver says as it opens, if anything.
+    func present(announce: String? = "Windward: your shore is on the desktop. Windward lives in the menu bar.") {
         orderFrontRegardless()
         clicksElsewhere = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
+        guard let announce else { return }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-            .announcement: "Windward: your shore is on the desktop. Windward lives in the menu bar.",
+            .announcement: announce,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }
