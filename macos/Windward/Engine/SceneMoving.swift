@@ -32,7 +32,7 @@ struct Car { var lane: Int; var s0, v: Double; var c: RGB; var vis: Double }
 struct Stroller { var way: Int; var s0, v: Double; var shirt, skin, hair: RGB; var vis: Double }
 struct Kite { var x, y: Double; var c: [RGB]; var ph, len: Double }
 struct Volley { var x, y: Double; var cols: [RGB] }
-struct Bird { var kind: String; var x0, y0, vx, vy, ph: Double; var circle: Bool; var r: Double }
+struct Bird { var kind: String; var x0, y0, vx, vy, ph: Double; var circle: Bool; var r: Double; var dusk = false }
 struct PoolSwimmer { var lane: Int; var speed, ph: Double; var cap: RGB }
 /// A tileable noise field the clouds or fog scroll across
 struct NoiseTex { var a: [Float]; var TW: Double; var tw, th: Int; var pad: Double }
@@ -246,11 +246,13 @@ extension Scene {
             }) { let w = (R() < 0.5 ? -1.0 : 1.0) * range(0.05, 0.12), ph = R() * 6.28; critters.append(Critter(kind: "croc", x: pt.x, y: pt.y, r: r, w: w, ph: ph)) }
             k += 1
         }
-        for _ in 0..<cnt(A["fish"].num ?? 0) {
-            let r = range(4, 10)
-            if let pt = claimWater(sea, Box(x0: -r - 1, y0: -0.6 * r - 1, x1: r + 1, y1: 0.6 * r + 1), 6, 40, rockNear) {
-                let w = range(0.3, 0.6) * (R() < 0.5 ? -1 : 1), ph = R() * 6.28, n = 10 + pickI(12)
-                critters.append(Critter(kind: "school", x: pt.x, y: pt.y, r: r, w: w, ph: ph, n: n))
+        for (key, kind) in [("fish", "school"), ("reef", "reef")] {
+            for _ in 0..<cnt(A[key].num ?? 0) {
+                let r = range(4, 10)
+                if let pt = claimWater(sea, Box(x0: -r - 1, y0: -0.6 * r - 1, x1: r + 1, y1: 0.6 * r + 1), kind == "reef" ? 3 : 6, 40, rockNear) {
+                    let w = range(0.3, 0.6) * (R() < 0.5 ? -1 : 1), ph = R() * 6.28, n = 10 + pickI(12)
+                    critters.append(Critter(kind: kind, x: pt.x, y: pt.y, r: r, w: w, ph: ph, n: n))
+                }
             }
         }
         // seals and sea lions hauled out on the sand or the rocks, or out in the water
@@ -296,7 +298,7 @@ extension Scene {
             let vx = (R() - 0.5) * 0.4, ph = R() * 6
             tortoises.append(Tortoise(x: p.x, y: p.y, vx: vx, ph: ph))
         }
-        for _ in 0..<cnt(3) {
+        for _ in 0..<cnt(A["ghostCrabs"].or(3)) {
             for _ in 0..<30 {
                 let x = range(5, Wd - 5), off = range(4, 10)
                 var lo = Double.infinity, hi = -Double.infinity
@@ -304,11 +306,13 @@ extension Scene {
                 let b = Box(x0: x - 3.5, y0: lo + off - 0.5, x1: x + 4.5, y1: hi + off + 0.5)
                 if !sand.free(b.grown(GAP)) { continue }
                 sand.mark(b)
-                let ph = R() * 6.28, c = R() < 0.5 ? RGB(214, 90, 52) : RGB(230, 150, 70)
+                let ph = R() * 6.28, c = Colour.mix(colSandLight, RGB(200, 190, 170), R() < 0.5 ? 0.35 : 0.6)
                 crabs.append(Crab(x: x, off: off, ph: ph, c: c))
                 break
             }
         }
+        buildFauna(sand: sand, perch: perch, sea: sea)
+        buildAir()
         // people in the water, each in a spot of their own
         for _ in 0..<cnt(Pe["swimmers"].num ?? 0) {
             if let pt = claimWater(sea, Box(x0: -6, y0: -3, x1: 6, y1: 5), 2, 16 * FQ) {
@@ -407,12 +411,25 @@ extension Scene {
                 sand.mark(Box(x0: s.x, y0: s.y - 2, x1: s.x + 26, y1: s.y + 12))
             }
         }
-        for bs in [A["birds"], A["birds2"]] where bs.truthy {
-            let kind = bs[0].str ?? "gull", dens = bs[1].num ?? 0
+        // each list: [kind, density, options]; options "sea" keeps them over the water, "swirl" sends them all
+        // wheeling round one spot, "flock" n flies them n together, "dusk" has them out at dusk and dawn only
+        for bs in [A["birds"], A["birds2"], A["birds3"], A["birds4"]] where bs.truthy {
+            let kind = bs[0].str ?? "gull", dens = bs[1].num ?? 0, o = bs[2]
+            let overSea = o["sea"].truthy, dusk = o["dusk"].truthy, flock = max(1, Int(o["flock"].or(1)))
+            func seaY(_ x: Double) -> Double { range(Hd * 0.03, max(Hd * 0.05, shoreAt(x) - 14 * FS)) }
+            var swirl: P2? = nil
+            if o["swirl"].truthy { let cx = range(Wd * 0.15, Wd * 0.85); swirl = P2(cx, seaY(cx)) }
             for _ in 0..<cnt(dens) {
-                let x0 = R() * Wd, y0 = range(Hd * 0.05, Hd * 0.7), vx = (R() < 0.5 ? -1.0 : 1.0) * range(8, 16), vy = range(-2, 2)
+                let x0 = R() * Wd, y0 = overSea ? seaY(x0) : range(Hd * 0.05, Hd * 0.7), vx = (R() < 0.5 ? -1.0 : 1.0) * range(8, 16), vy = range(-2, 2)
                 let ph = R() * 6.28, circle = R() < 0.4, r = range(10, 24)
-                birds.append(Bird(kind: kind, x0: x0, y0: y0, vx: vx, vy: vy, ph: ph, circle: circle, r: r))
+                for k in 0..<flock {
+                    if let sw = swirl {
+                        birds.append(Bird(kind: kind, x0: sw.x + range(-6, 6), y0: sw.y + range(-4, 4), vx: vx, vy: vy, ph: R() * 6.28, circle: true, r: range(8, 46), dusk: dusk))
+                    } else {
+                        let ox = k == 0 ? 0 : range(-14, 14), oy = k == 0 ? 0 : range(-7, 7)
+                        birds.append(Bird(kind: kind, x0: x0 + ox, y0: y0 + oy, vx: vx, vy: vy, ph: ph + Double(k) * 0.7, circle: flock > 1 ? false : circle, r: r, dusk: dusk))
+                    }
+                }
             }
         }
         if oceanPool != nil { for k in 0..<3 { let s = range(3, 6), ph = R() * 20, cap = pick(CLOTH); poolSwimmers.append(PoolSwimmer(lane: k, speed: s, ph: ph, cap: cap)) } }
