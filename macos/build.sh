@@ -23,6 +23,8 @@ if [ -n "$VERSION" ]; then
 fi
 # the coasts, times of day and weather, the real beaches, and the GPU kernel (compiled at launch)
 cp macos/Windward/Data/coasts.json macos/Windward/Data/sites.json "$APP/Contents/Resources/Data/"
+# the islands' coastlines, for the Coast menu's map (the same outlines as the site's map)
+cp site/islands.json "$APP/Contents/Resources/Data/"
 cp macos/Windward/Engine/Windward.metal "$APP/Contents/Resources/"
 # the little picture of each coast in the menu (tools/previews.sh renders them)
 cp -R macos/Previews "$APP/Contents/Resources/Previews"

@@ -555,18 +555,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let note = runState().note { menu.addItem(label(note)) }
         menu.addItem(.separator())
 
-        // the beach: which coast (each one is laid out afresh every morning), or a jump to another one
+        // the beach: one row, today's beach, which opens a pixel map of the islands (as on windward.day) to pick
+        // another, along with "a new beach every day" and shuffle. The map is a panel of its own: a menu keeps
+        // trackpad gestures to itself, so the map couldn't be pinched there.
         menu.addItem(header("Beach"))
-        let coast = NSMenu()
-        coast.addItem(coastItem("Any beach", "A different one of the \(COASTS.count) each day", symbol: "shuffle", id: "auto"))
-        coast.addItem(.separator())
-        for c in COASTS { coast.addItem(coastItem(c.name, c.place, id: c.id)) }
-        let coastTop = submenu("Coast", coast)
-        coastTop.image = NSImage(systemSymbolName: "water.waves", accessibilityDescription: nil)
-        menu.addItem(coastTop)
-        let shuffle = item("Shuffle to another beach", #selector(shuffle(_:)), nil, false)
-        shuffle.image = NSImage(systemSymbolName: "shuffle", accessibilityDescription: nil)
-        menu.addItem(shuffle)
+        let todayID = EngineData.resolve(Settings.coast, Daylight.dayKey(Date()))
+        let today = COASTS.first { $0.id == todayID }
+        let beach = coastItem(today?.name ?? "Pick a beach",
+                              Settings.coast == "auto" ? "A new beach every day · change…" : "\(today?.place ?? "") · change…",
+                              id: todayID)
+        beach.action = #selector(showMap(_:))
+        beach.state = .off
+        beach.toolTip = "Pick another beach on a map of the islands"
+        menu.addItem(beach)
 
         let weather = NSMenu()
         for w in WEATHERS { weather.addItem(item(w.name, #selector(pickWeather(_:)), w.id, Settings.weather == w.id)) }
@@ -656,9 +657,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func pickCoast(_ s: NSMenuItem) { moveTo(coast: s.representedObject as? String ?? "auto") }
+
+    private var mapPanel: WelcomePanel?
+
+    /// The map of the islands, just under the menu bar icon. Picking a beach (or clicking elsewhere) closes it.
+    @objc private func showMap(_ s: NSMenuItem?) {
+        mapPanel?.close()
+        guard let button = statusItem.button, button.window != nil else { return }
+        let controller = NSViewController()
+        controller.view = MapPickerView(chosen: Settings.coast, today: EngineData.resolve(Settings.coast, Daylight.dayKey(Date())),
+                                        pick: { [weak self] id in
+                                            self?.mapPanel?.close()
+                                            self?.moveTo(coast: id)
+                                        },
+                                        everyDay: { [weak self] on in
+                                            self?.mapPanel?.close()
+                                            // off: keep today's beach, from now on every day
+                                            self?.moveTo(coast: on ? "auto" : EngineData.resolve("auto", Daylight.dayKey(Date())))
+                                        },
+                                        shuffle: { [weak self] in
+                                            self?.mapPanel?.close()
+                                            self?.shuffle()
+                                        })
+        let panel = WelcomePanel(content: controller, below: button, title: "Pick a beach")
+        panel.onClose = { [weak self] in self?.mapPanel = nil }
+        mapPanel = panel
+        // Windward comes forward with the map: macOS sends trackpad pinches only to the app in front, so the
+        // map couldn't be pinched from the background (scrolling goes to whatever is under the pointer, so it could)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.present(announce: nil)
+        panel.makeKeyAndOrderFront(nil) // the keyboard too, so Escape closes it
+    }
     /// Another of the coasts, never the one showing (today's pick, when the coast is "Any beach").
     /// It stays until you pick again; "Any beach" goes back to a different one each day.
-    @objc private func shuffle(_ s: NSMenuItem) {
+    private func shuffle() {
         let showing = EngineData.resolve(Settings.coast, Daylight.dayKey(Date()))
         guard let next = COASTS.map(\.id).filter({ $0 != showing }).randomElement() else { return }
         moveTo(coast: next)
@@ -722,7 +754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menuNeedsUpdate(menu)
         let place = windows.first { !$0.place.isEmpty }?.place
-        DebugRender.all(menu: menu, coast: menu.items.first { $0.title == "Coast" }?.submenu,
+        DebugRender.all(menu: menu, coast: nil,
                         welcome: { WelcomeViewController(place: place, close: {}).view }, into: dir)
     }
 

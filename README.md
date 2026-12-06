@@ -57,8 +57,7 @@ The first time a shore is on your desktop, a note points at the water-waves icon
 
 | | |
 |---|---|
-| **Coast** | any of the thirteen beaches, each with a picture, or any beach (a different one each day) |
-| **Shuffle to another beach** | a different one of the beaches now |
+| **Beach** | today's beach; click it for a pixel map of the islands, like the one on [windward.day](https://windward.day). Pick Oʻahu or Maui, then a beach's pin. Pinch or scroll to zoom and drag to look around. Under the map: **A new beach every day**, and **Shuffle** to jump to another beach now |
 | **Weather** | suits the coast, or pin clear, clouds, morning fog, overcast, showers or storm |
 | **Play the day's happenings** | one day's happenings, the quiet stretches between them skipped |
 | **Show conditions on the desktop** | the beach, light, weather, sunrise and sunset, crowd and tide in a corner of the desktop (and the scene's clock while a day plays) |
@@ -97,7 +96,7 @@ Windward draws thirteen real beaches on Oʻahu and Maui. Their coastline, sand, 
 | `hookipa` | Hoʻokipa · North Shore Maui | windsurfers, surfers, dozens of honu hauled out on the sand |
 | `waianapanapa` | Waiʻānapanapa · Hāna Coast | black-sand cove, lava cliffs, jungle trails |
 
-"Any beach" picks from all thirteen.
+"A new beach every day" picks from all thirteen.
 
 To refresh the map data or add a beach, edit `tools/beaches.json` and run the two scripts. They're [uv](https://docs.astral.sh/uv/) scripts, and the repo pins uv with [Hermit](https://cashapp.github.io/hermit/), so activating the environment is all the setup there is:
 
