@@ -1184,7 +1184,7 @@ extension Scene {
         u(.cloudAmt, 0); u(.fogAmt, 0); u(.rainCount, 0)
         let wind = 5 * FQ
         if cloudAmt > 0.01, let ct = cloudTex {
-            u(.cloudAmt, cloudAmt); u(.cWind, Num.modP(t * wind, ct.TW)); u(.cTW, ct.TW); u(.ctw, Double(ct.tw)); u(.cth, Double(ct.th)); u(.cpad, ct.pad)
+            u(.cloudAmt, min(1.4, cloudAmt * skyCover)); u(.cWind, Num.modP(t * wind * skyDrift, ct.TW)); u(.cTW, ct.TW); u(.ctw, Double(ct.tw)); u(.cth, Double(ct.th)); u(.cpad, ct.pad)
         }
         if fogAmt > 0.01, let ft = fogTex {
             u(.fogAmt, fogAmt); u(.fWind, Num.modP(t * wind * 0.4, ft.TW)); u(.fTW, ft.TW); u(.ftw, Double(ft.tw)); u(.fth, Double(ft.th)); u(.fpad, ft.pad)
