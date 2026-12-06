@@ -228,7 +228,8 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
             fog = clamp(fogAmt * 0.55 + (n - 0.45) * 1.4 * min(1.0, fogAmt * 1.8), 0.0, 0.92);
         }
         const float bz = bay(x, y);
-        if (shade > 0.0 && shade * 0.9 > bz) { shadowK = 1.0; sheen *= 0.3; }
+        // a cloud's shadow is lighter than a roof's: the sky still lights the ground under it
+        if (shade > 0.0 && shade * 0.9 > bz) { shadowK = max(shadowK, 0.5); sheen *= 0.6; }
         sheen *= (1.0 - cloud) * (1.0 - fog);
         if (fog > 0.0) {
             const float f = floor(fog * (T[i] != 0 ? 0.75 : 1.0) * 6.0 + bz) / 6.0;
@@ -245,8 +246,9 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
             const float3 warmC = float3(U[U_warmR], U[U_warmG], U[U_warmB]);
             float3 cc = side > 0.0 ? mix(float3(250, 250, 252), warmC, min(1.0, U[U_warm] * (0.5 + side))) : mix(float3(250, 250, 252), float3(168, 174, 196), -side * 0.55);
             cc = mix(cc, warmC, U[U_warm] * 0.4);
-            if (cloud > bz * 0.9) c = mixP(c, cc, 0.85);
-            else if (cloud * 1.6 > bz) c = mixP(c, cc, 0.4);
+            // a thin veil the place shows through, so it never hides much of what's going on
+            if (cloud > bz * 0.9) c = mixP(c, cc, 0.45);
+            else if (cloud * 1.6 > bz) c = mixP(c, cc, 0.2);
             cloudHere = cloud;
         }
     }
