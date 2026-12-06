@@ -163,6 +163,58 @@ extension Scene {
         for p in pix { cset(p.x, p.y, RGB(92, 132, 72)); cset(p.x - 1, p.y, RGB(70, 108, 60)) }
         cset(cx, cy, RGB(130, 170, 96))
     }
+    /// A crown made of a few overlapping lobes: `lacy` leaves gaps of open sky through it (0 is solid), `flecks`
+    /// dots it with flowers or odd leaves at rate `fleckP`, `smooth` keeps its edge round, h is its height.
+    func lobedTree(_ cx: Double, _ cy: Double, _ r: Double, _ cols: [RGB], lobes: Int = 1, lacy: Double = 0, flecks: [RGB] = [],
+                   fleckP: Double = 0, smooth: Double = 0, h: Double? = nil, flat: Double = 1) {
+        var centres = [(0.0, 0.0, r)]
+        for _ in 1..<max(1, lobes) { let a = R() * 6.28, d = r * range(0.45, 0.8); centres.append((cos(a) * d, sin(a) * d * 0.7, r * range(0.5, 0.75))) }
+        let ph = R() * 6.28, seed = R() * 100
+        var pix: [(Double, Double, Double, Double)] = [], seen = Set<Int>()
+        let reach = Int((r * 1.9).rounded(.up))
+        for yy in -reach...reach { for xx in -reach...reach {
+            let x = Double(xx), y = Double(yy)
+            var inside = false
+            for (ox, oy, rr) in centres {
+                let dx = x - ox, dy = (y - oy) / flat, a = atan2(dy, dx), d = Num.hypot(dx, dy)
+                let wob = smooth > 0 ? 0.06 * sin(a * 7 + ph) : 0.22 * sin(a * 5 + ph) * cos(a * 3)
+                if d < rr * (0.84 + wob * (1 - smooth)) { inside = true; break }
+            }
+            if !inside { continue }
+            if lacy > 0 && Noise.vnoise((cx + x) * 0.8, (cy + y) * 0.8, sd + 74 + seed) < lacy { continue }
+            let k = Int(cy + y) * 100_000 + Int(cx + x)
+            if seen.insert(k).inserted { pix.append((cx + x, cy + y, x, y)) }
+        } }
+        treeShadow(pix.map { P2($0.0, $0.1) }, h ?? (1.3 + r * 0.12))
+        for (X, Y, x, y) in pix {
+            let l = (x + y) / max(1, r)
+            var c = l < -0.5 ? cols[2] : l > 0.55 ? cols[0] : cols[1]
+            if smooth == 0 {
+                if Noise.vnoise(X * 0.5, Y * 0.5, sd + 70) > 0.68 { c = Colour.mix(c, cols[2], 0.6) }
+                if Noise.vnoise(X * 0.5, Y * 0.5, sd + 71) < 0.2 { c = Colour.mix(c, cols[0], 0.6) }
+            } else if Noise.vnoise(X * 0.35, Y * 0.35, sd + 75) > 0.72 { c = Colour.mix(c, cols[2], 0.35) }
+            if !flecks.isEmpty && Noise.hash2(X, Y, sd + 76) < fleckP { c = flecks[Int(Noise.hash2(Y, X, sd + 77) * Double(flecks.count))] }
+            cset(X, Y, c)
+        }
+    }
+    /// hala (pandanus): a cluster of spiky rosettes of long, sword-like leaves on stilt-rooted branches
+    func hala(_ cx: Double, _ cy: Double) {
+        let heads = 2 + pickI(4), cols = [RGB(56, 92, 54), RGB(80, 124, 66), RGB(132, 160, 88)]
+        var pix: [(Double, Double, RGB)] = []
+        for _ in 0..<heads {
+            let ox = range(-4, 4) * TS, oy = range(-3, 3) * TS, n = 9 + pickI(4), L = range(2.6, 4.2) * TS, rot = R() * 6.28
+            for k in 0..<n {
+                let a = rot + Double(k) / Double(n) * 6.28
+                var r = 0.0
+                while r <= L { pix.append((Num.round(cx + ox + cos(a) * r), Num.round(cy + oy + sin(a) * r * 0.9), r > L * 0.7 ? cols[2] : k % 2 == 0 ? cols[1] : cols[0])); r += 0.5 }
+            }
+            pix.append((Num.round(cx + ox), Num.round(cy + oy), RGB(46, 72, 44)))
+            // now and then a ripening fruit, like a pineapple turning orange
+            if R() < 0.3 { pix.append((Num.round(cx + ox + 1), Num.round(cy + oy), RGB(222, 140, 44))) }
+        }
+        treeShadow(pix.map { P2($0.0, $0.1) }, 2.6)
+        for (x, y, c) in pix { cset(x, y, c) }
+    }
     func addPalm(_ x: Double, _ y: Double, _ big: Double = 1) {
         let n = 7 + pickI(4), L = range(9, 14) * big * TS, rot = R() * 6.28
         var fr: [Palm.Frond] = []
@@ -192,6 +244,26 @@ extension Scene {
         case "cypress": cypress(X, Y)
         case "bush": broadTree(X, Y, Num.round(range(2, 3.6) * TS), treeCols("bush", ["#56603a", "#6c7848", "#8e9660"]))
         case "cactus": cactus(X, Y)
+        // kiawe: a low, flat, spreading, lacy crown of tiny olive leaves
+        case "kiawe": lobedTree(X, Y, Num.round(range(4, 7) * TS), [RGB(62, 80, 50), RGB(88, 106, 66), RGB(132, 146, 100)], lobes: 3, lacy: 0.12, h: 2.2, flat: 0.75)
+        case "hala": hala(X, Y)
+        // banyan: a huge, dense, dark dome
+        case "banyan": lobedTree(X, Y, Num.round(range(10, 15) * TS), [RGB(30, 66, 38), RGB(42, 86, 46), RGB(70, 116, 62)], lobes: 4, h: 3.2)
+        // monkeypod: a wide, smooth, rounded umbrella
+        case "monkeypod": lobedTree(X, Y, Num.round(range(8, 12) * TS), [RGB(56, 112, 54), RGB(78, 140, 66), RGB(118, 172, 88)], smooth: 1, h: 2.8)
+        // kukui: the pale, silvery green that picks it out on any hillside
+        case "kukui": lobedTree(X, Y, Num.round(range(4, 7) * TS), [RGB(118, 146, 98), RGB(150, 178, 126), RGB(196, 212, 166)], lobes: 2, h: 2.2)
+        // wiliwili: sparse and pale, dotted with coral-orange flowers
+        case "wiliwili": lobedTree(X, Y, Num.round(range(3, 5) * TS), [RGB(116, 132, 80), RGB(146, 160, 100), RGB(182, 190, 132)], lobes: 2, lacy: 0.35,
+                                   flecks: [RGB(234, 108, 58), RGB(242, 140, 70)], fleckP: 0.16, h: 1.8)
+        // tree heliotrope: silver-grey-green rosettes leaning over the sand
+        case "heliotrope": lobedTree(X, Y, Num.round(range(3, 5) * TS), [RGB(108, 140, 116), RGB(140, 170, 146), RGB(186, 208, 190)], lobes: 3, h: 1.4)
+        // false kamani (tropical almond): tiered green with a few leaves turning red
+        case "kamani": lobedTree(X, Y, Num.round(range(4, 7) * TS), [RGB(46, 96, 50), RGB(64, 122, 60), RGB(98, 152, 78)], lobes: 2,
+                                 flecks: [RGB(196, 74, 46), RGB(222, 142, 60)], fleckP: 0.07, h: 2)
+        // bougainvillea: a magenta hedge
+        case "bougainvillea": lobedTree(X, Y, Num.round(range(2, 3.4) * TS), [RGB(170, 36, 106), RGB(200, 58, 134), RGB(226, 112, 176)], lobes: 2,
+                                        flecks: [RGB(70, 120, 60)], fleckP: 0.15, h: 0.9)
         default: break
         }
     }

@@ -53,6 +53,8 @@ struct GPUFrame {
 /// The live wallpaper's inputs to a frame (from LiveScene.frame).
 struct LiveInputs {
     var hour = 12.0, lights = 0.0, crowd = 1.0, walkers = 1.0, surfers = 1.0, tide = 0.0, wind = 0.0
+    /// the month (1–12), for the animals that are only here part of the year; 0 when it isn't known (all are here)
+    var month = 0
     var fog = 0.0, clouds = 0.0, rain = 0.0, grey = 0.0, dark = 1.0
     var glint = 0.0, glintC = RGB(255, 255, 255), amt = 0.3, sv = RGB(0, 0, 0)
     /// the sky on the water: an all-over tint and the reflected path toward the sun (or moon), in glintC
@@ -85,6 +87,21 @@ func birdLook(_ kind: String) -> [RGB] {
     case "frigate": return [RGB(42, 40, 46), RGB(32, 30, 36), RGB(150, 150, 160), RGB(30, 30, 36), RGB(16, 16, 20), RGB(20, 20, 24)]
     // manu-o-Kū: pure white, the wings faintly grey toward the tips, a black bill
     case "tern": return [RGB(252, 252, 250), RGB(250, 250, 248), RGB(30, 30, 38), RGB(234, 238, 242), RGB(200, 208, 218), RGB(242, 244, 246)]
+    // ʻewaʻewa: black above, a white forehead
+    case "sootytern": return [RGB(32, 32, 38), RGB(214, 214, 210), RGB(20, 20, 24), RGB(36, 36, 42), RGB(22, 22, 26), RGB(40, 40, 46)]
+    // noio kōhā: chocolate brown, a pale grey-white cap
+    case "noddy": return [RGB(92, 74, 62), RGB(212, 210, 204), RGB(24, 22, 22), RGB(84, 66, 54), RGB(56, 44, 38), RGB(62, 50, 42)]
+    // noio: sooty black, a white cap
+    case "blacknoddy": return [RGB(44, 40, 42), RGB(236, 236, 234), RGB(20, 20, 20), RGB(40, 36, 38), RGB(24, 22, 24), RGB(34, 30, 32)]
+    // ʻuaʻu kani: dusky brown above
+    case "shearwater": return [RGB(110, 96, 84), RGB(100, 88, 78), RGB(150, 140, 140), RGB(96, 82, 72), RGB(66, 56, 50), RGB(80, 70, 62)]
+    // mōlī: a white head and rump, the back and long wings dark, a pink bill
+    case "albatross": return [RGB(232, 232, 228), RGB(248, 248, 246), RGB(226, 186, 150), RGB(58, 52, 50), RGB(40, 36, 36), RGB(70, 64, 60)]
+    // koaʻe ʻula: all white, a red bill and red streamers
+    case "tropicbird": return [RGB(250, 250, 248), RGB(250, 250, 248), RGB(222, 44, 40), RGB(244, 244, 242), RGB(150, 150, 156), RGB(214, 40, 40)]
+    // koaʻe kea: white, black bars across the wings, a yellow bill, white streamers
+    case "tropicbirdW": return [RGB(250, 250, 248), RGB(250, 250, 248), RGB(240, 192, 60), RGB(246, 246, 244), RGB(30, 30, 34), RGB(250, 250, 248)]
+    case "parakeet": return [RGB(92, 182, 72), RGB(112, 198, 82), RGB(212, 40, 40), RGB(72, 162, 62), RGB(50, 122, 52), RGB(82, 172, 92)]
     case "pelican": return [RGB(150, 128, 104), RGB(236, 232, 220), RGB(226, 190, 110), RGB(120, 100, 80), RGB(56, 46, 38), RGB(110, 92, 74)]
     case "puffin": return [RGB(30, 30, 34), RGB(30, 30, 34), RGB(240, 120, 40), RGB(30, 30, 34), RGB(20, 20, 24), RGB(26, 26, 30)]
     case "macaw": return [RGB(222, 46, 40), RGB(222, 46, 40), RGB(230, 226, 214), RGB(222, 46, 40), RGB(40, 92, 210), RGB(40, 92, 210)]
@@ -274,11 +291,24 @@ extension Scene {
         // --- underwater life ---
         for cr in critters {
             let th = cr.ph + t * cr.w
-            own(cr.kind == "school" ? "fish" : cr.kind)
+            own(cr.kind == "school" || cr.kind == "reef" ? "fish" : cr.kind)
             if cr.kind == "school" {
                 for k in 0..<cr.n {
                     let a = th * 1.5 + Double(k) * 2.399, rr = cr.r * (0.4 + 0.6 * Num.mod(Double(k) * 0.618, 1))
                     plotW(cr.x + cos(a) * rr, cr.y + sin(a) * rr * 0.6, RGB(200, 215, 225), 0.55)
+                }
+                continue
+            }
+            // reef fish over the coral: yellow tang, schooling manini (convict tang), uhu (parrotfish) and the odd
+            // humuhumunukunukuāpuaʻa, each school mostly one kind, milling about its own patch
+            if cr.kind == "reef" {
+                let kinds: [[RGB]] = [[RGB(252, 216, 40), RGB(240, 196, 30)], [RGB(226, 230, 214), RGB(150, 160, 150)],
+                                      [RGB(70, 176, 168), RGB(112, 196, 120)], [RGB(236, 220, 160), RGB(60, 66, 80)]]
+                let main = Int(Num.mod(cr.ph * 10, 4))
+                for k in 0..<cr.n {
+                    let a = th * 1.2 + Double(k) * 2.399 + sin(t * 0.7 + Double(k)) * 0.3, rr = cr.r * (0.3 + 0.7 * Num.mod(Double(k) * 0.618, 1))
+                    let pal = kinds[k % 5 == 4 ? (main + 2) % 4 : main], c = pal[k % 3 == 0 ? 1 : 0]
+                    plotW(cr.x + cos(a) * rr, cr.y + sin(a) * rr * 0.6, c, 0.78)
                 }
                 continue
             }
@@ -324,6 +354,12 @@ extension Scene {
                 }
                 if let c { plotW(x + X, y + Y, c, al) }
             } }
+            // a turtle comes up for a breath now and then: its head breaks the surface in a ring of ripples
+            if cr.kind == "turtle" && sin(t * 0.09 + cr.ph * 3) > 0.93 {
+                let ax = x + hx * 3.2, ay = y + hy * 3.2
+                plotW(ax, ay, RGB(156, 148, 112))
+                for (dx, dy) in [(-1.0, -1.0), (1, -1), (-2, 0), (2, 0), (-1, 1), (1, 1)] { plotF(ax + dx, ay + dy, foam, 0.55) }
+            }
         }
         // whales: submerged bodies first
         for w in whales {
@@ -935,6 +971,10 @@ extension Scene {
                 else if a > -3.2 && a < -2 && abs(b2) > 1 && abs(b2) < 2.3 { c = RGB(128, 120, 90) }
                 if let c { plot(tb.x + Double(xx), tb.y + Double(yy), c) }
             } }
+            // the volunteer minding the rope (in the red shirt), by day
+            if tb.rope && !night && live.crowd > 0.03 {
+                plot(tb.x - 2, tb.y + 6, HAIR[Int(Num.mod(tb.ph * 10, Double(HAIR.count)))]); plot(tb.x - 2, tb.y + 7, RGB(204, 40, 40))
+            }
             if let fans = tb.fans, hp?.visitShown(Visit(kind: 2, i: bi, k: 0)) ?? visible(fans.5) {
                 let fx = tb.x + 7, fy = tb.y + 4
                 plot(fx, fy, fans.2); plot(fx, fy + 1, fans.0); plot(fx + 3, fy + 1, HAIR[0]); plot(fx + 3, fy + 2, fans.3)
@@ -985,6 +1025,7 @@ extension Scene {
             let peck: Double = sin(t * 3 + ck.ph) > 0.6 ? 1 : 0, x = ck.x + sin(t * 0.25 + ck.ph) * 3, y = ck.y + cos(t * 0.2 + ck.ph) * 2
             plot(x, y, ck.c); plot(x + 1, y, ck.c); plot(x - 1, y - 1, Colour.mix(ck.c, BLACK, 0.4)); plot(x + 2, y + peck, RGB(214, 40, 36))
         }
+        drawFauna(t, live, plot: { plot($0, $1, $2, $3) }, plotW: { plotW($0, $1, $2, $3) }, own: { own($0, $1) }, free: { who = -1 })
         for (wi, wk) in walkers.enumerated() where walkerOn[wi] {
             let x = wrapX(wk.x0 + wk.vx * t), xi = Num.round(x)
             if xi < 0 || xi >= Wd { continue }
@@ -1026,7 +1067,8 @@ extension Scene {
             let x = cb.x + sin(t * 0.8 + cb.ph) * 3, xi = Int(Colour.clamp(Num.round(x), 0, Wd - 1)), y = Double(shore[xi]) + cb.off
             let ri = Int(Num.round(y)) * W + xi
             if ri < 0 || ri >= N || T[ri] != 1 { continue }
-            if sin(t * 0.3 + cb.ph) > -0.2 { plot(x, y, cb.c); plot(x + 1, y, cb.c) }
+            // ʻōhiki (ghost crabs): the colour of the sand, mostly in their burrows by day and out after dark
+            if sin(t * 0.3 + cb.ph) > (live.lights > 0.3 ? -0.6 : 0.45) { plot(x, y, cb.c); plot(x + 1, y, Colour.mix(cb.c, BLACK, 0.18)) }
         }
         for pg in penguins where !pg.swim {
             own("penguin", 2)
@@ -1099,7 +1141,10 @@ extension Scene {
         }
         // seabirds: the ʻiwa soar, turning slow circles and only now and then beating their wings; terns flap
         // steadily. Each faces the way it's going, and its shadow falls on the sand or the sea below. At night they roost.
-        for bd in birds where !night {
+        for bd in birds {
+            // the shearwaters come and go from the sea at dusk and dawn; the rest are about by day, and some only part of the year
+            if bd.dusk ? !(live.lights > 0.03 && live.lights < 0.9) : night { continue }
+            if !Scene.inSeason(bd.kind, live.month) { continue }
             var x: Double, y: Double, vx: Double, vy: Double, bank = 0.0
             if bd.circle {
                 let a = t * 0.4 + bd.ph
@@ -1114,13 +1159,16 @@ extension Scene {
             var flap = 1.0
             switch bd.kind {
             case "frigate", "pelican": flap = sin(t * 0.23 + bd.ph * 3) > 0.7 ? 1 : 0   // a few slow beats, then a long glide
-            case "tern": flap = 1
+            case "tern", "sootytern", "noddy", "blacknoddy", "tropicbird", "tropicbirdW", "parakeet": flap = 1
+            case "albatross": flap = 0                                                      // it never beats them
+            case "shearwater": flap = sin(t * 0.6 + bd.ph * 3) > 0.55 ? 1 : 0             // a few stiff beats, then a long glide
             default: flap = sin(t * 0.31 + bd.ph * 2) > 0.45 ? 0 : 1
             }
             let px = birdLooks.pixels(bd.kind, heading: atan2(vy, vx), beat: t * shape.beat + bd.ph, flap: flap,
                                       bank: bank, fan: bd.circle ? 1 : 0.3)
             // how high it flies: the soaring ones high, the rest skimming lower, each its own height
-            let alt = bd.circle ? Scene.ALT.soar * (0.75 + 0.5 * Num.mod(bd.ph, 1)) : Scene.ALT.bird * (0.6 + 0.8 * Num.mod(bd.ph * 3.7, 1))
+            var alt = bd.circle ? Scene.ALT.soar * (0.75 + 0.5 * Num.mod(bd.ph, 1)) : Scene.ALT.bird * (0.6 + 0.8 * Num.mod(bd.ph * 3.7, 1))
+            if bd.kind == "albatross" || bd.kind == "shearwater" { alt = Scene.ALT.bird * 0.35 }   // skimming the water
             let cx = Num.round(x), cy = Num.round(y), sx = Num.round(x + SVd.x * alt), sy = Num.round(y + SVd.y * alt)
             let sa = Scene.airShade(alt)
             for (dx, dy, _) in px { plot(sx + Double(dx), sy + Double(dy), SHADOW, sa) }
@@ -1128,6 +1176,8 @@ extension Scene {
             for (dx, dy, part) in px { plot(cx + Double(dx), cy + Double(dy), look[part.rawValue]) }
         }
 
+        who = -1
+        drawAir(t, live) { plot($0, $1, $2, $3) }
         hp?.drawAir(t, pens)
 
         // --- weather: the shader draws clouds and fog; rain is worked out here and drawn by its own kernel ---

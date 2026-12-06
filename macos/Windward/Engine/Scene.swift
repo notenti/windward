@@ -105,6 +105,8 @@ final class Scene {
     var palms: [Palm] = []
     var whales: [Whale] = [], dolphinPod: Pod? = nil, critters: [Critter] = [], pinnipeds: [Pinniped] = []
     var penguins: [Penguin] = [], tortoises: [Tortoise] = [], crabs: [Crab] = []
+    /// the small life of the place (SceneFauna), and what goes round in the air over one spot
+    var beasts: [Beast] = [], bats: [Glider] = [], gliders: [Glider] = []
     var swimmers: [Swimmer] = [], snorkelers: [Snorkeler] = [], surfers: [Surfer] = [], walkers: [Walker] = []
     /// whether each beach walker is out, which only changes while they're out of sight (see latchWalkers)
     var walkerOn: [Bool] = []

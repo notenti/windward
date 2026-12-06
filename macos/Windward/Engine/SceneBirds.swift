@@ -18,6 +18,8 @@ struct BirdShape {
     var inner: Double, outer: Double
     /// wingbeats a second while it flaps
     var beat: Double
+    /// a tropicbird's two long tail streamers, beyond the tail
+    var streamer = 0.0
 
     /// ʻiwa: long, narrow, sharply crooked wings and a long forked tail; it soars and seldom flaps
     static let frigate = BirdShape(shoulder: (0.4, 0.8), wrist: (0.7, 3.4), tip: (-1.7, 7.2), tailEnd: -1.6, headAt: 1.6,
@@ -32,11 +34,36 @@ struct BirdShape {
     static let pelican = BirdShape(shoulder: (0.4, 1.0), wrist: (0.6, 4.0), tip: (-0.8, 8.0), tailEnd: -2.0, headAt: 2.0,
                                    girth: 1.3, head: 0.9, bill: 3.4, tailLen: 1.6, fork: 0, inner: 1.05, outer: 0.65, beat: 1.1)
 
+    /// ʻewaʻewa (sooty tern): a bigger tern, long wings and a deeply forked tail
+    static let sootytern = BirdShape(shoulder: (0.35, 0.7), wrist: (0.7, 3.0), tip: (-1.3, 6.4), tailEnd: -1.4, headAt: 1.4,
+                                     girth: 0.85, head: 0.75, bill: 1.0, tailLen: 2.8, fork: 1.3, inner: 0.7, outer: 0.4, beat: 2.2)
+    /// noio and noio kōhā (black and brown noddies): tern-like, with a long wedge of a tail
+    static let noddy = BirdShape(shoulder: (0.3, 0.7), wrist: (0.6, 2.8), tip: (-1.1, 5.8), tailEnd: -1.3, headAt: 1.3,
+                                 girth: 0.85, head: 0.75, bill: 0.9, tailLen: 2.4, fork: 0.3, inner: 0.72, outer: 0.42, beat: 2.4)
+    /// ʻuaʻu kani (wedge-tailed shearwater): stiff, straight wings held out flat, skimming the waves
+    static let shearwater = BirdShape(shoulder: (0.3, 0.7), wrist: (0.2, 3.0), tip: (-0.8, 6.6), tailEnd: -1.4, headAt: 1.3,
+                                      girth: 0.9, head: 0.7, bill: 0.8, tailLen: 2.0, fork: 0, inner: 0.7, outer: 0.4, beat: 3.0)
+    /// mōlī (Laysan albatross): very long, narrow, straight wings; it glides for miles without a beat
+    static let albatross = BirdShape(shoulder: (0.4, 0.9), wrist: (0.3, 4.6), tip: (-0.9, 10.0), tailEnd: -1.8, headAt: 1.8,
+                                     girth: 1.1, head: 0.9, bill: 1.2, tailLen: 1.4, fork: 0, inner: 0.8, outer: 0.45, beat: 1.0)
+    /// koaʻe (tropicbirds): white, quick-winged, two long streamers trailing from the tail
+    static let tropicbird = BirdShape(shoulder: (0.3, 0.7), wrist: (0.5, 2.8), tip: (-0.9, 5.6), tailEnd: -1.3, headAt: 1.4,
+                                      girth: 0.9, head: 0.75, bill: 0.9, tailLen: 1.6, fork: 0, inner: 0.75, outer: 0.42, beat: 2.4, streamer: 4.5)
+    /// rose-ringed parakeets: small, fast, with a long pointed tail
+    static let parakeet = BirdShape(shoulder: (0.2, 0.5), wrist: (0.3, 1.8), tip: (-0.8, 3.6), tailEnd: -1.0, headAt: 1.0,
+                                    girth: 0.7, head: 0.6, bill: 0.5, tailLen: 3.0, fork: 0, inner: 0.6, outer: 0.4, beat: 4.0)
+
     static func of(_ kind: String) -> BirdShape {
         switch kind {
         case "frigate": return .frigate
         case "tern": return .tern
         case "pelican": return .pelican
+        case "sootytern": return .sootytern
+        case "noddy", "blacknoddy": return .noddy
+        case "shearwater": return .shearwater
+        case "albatross": return .albatross
+        case "tropicbird", "tropicbirdW": return .tropicbird
+        case "parakeet": return .parakeet
         default: return .gull
         }
     }
@@ -104,6 +131,7 @@ enum BirdSprite {
         }
         // the tail: a wedge, or two points when it's forked and fanned
         let tu = s.tailEnd - u
+        if s.streamer > 0 && tu >= s.tailLen * 0.5 && tu < s.tailLen + s.streamer && abs(v) < 0.32 { return .tail }
         if tu > 0 && tu < s.tailLen {
             let f = tu / s.tailLen
             if fork < 0.35 {

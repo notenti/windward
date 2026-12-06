@@ -274,6 +274,7 @@ final class LiveScene {
         let base = blendBase(a, b, f)
         var live = LiveInputs()
         live.hour = h
+        live.month = Calendar.current.component(.month, from: date)
         // the light changes over minutes, so it moves in steps well under one colour level
         live.gradeMul = q3(mix3(TA.mul, TB.mul, f), 2048); live.gradeAdd = q3(mix3(TA.add, TB.add, f), 16)
         live.shadeMul = q3(mix3(TA.shMul, TB.shMul, f), 2048); live.shadeAdd = q3(mix3(TA.shAdd, TB.shAdd, f), 16)

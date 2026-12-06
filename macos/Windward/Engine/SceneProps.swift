@@ -26,18 +26,34 @@ extension Scene {
             }
         }
         // green sea turtles (honu) hauled out to bask, roped off, with a few people watching
+        var ropes = Int(An["turtleRope"].or(0))
         for _ in 0..<max(0, between(An["basking"])) {
             for _ in 0..<60 {
                 let x = Num.round(range(Wd * 0.06, Wd * 0.94)), xi = Int(Colour.clamp(x, 0, Wd - 1))
                 if Double(sandEnd[xi]) - Double(shore[xi]) < 8 { continue }
-                let y = Num.round(Double(shore[xi]) + range(2, 7))
-                // the turtle and the people watching it (to its right), clear of everything else
-                if !freeRect(x - 5, y - 5, 16, 12, [1], 0) { continue }
-                mark(x - 5, y - 5, 16, 12)
+                let rope = ropes > 0
+                let y = Num.round(Double(shore[xi]) + (rope ? range(5, 8) : range(2, 7)))
+                // the turtle and the people watching it (to its right), clear of everything else; where volunteers
+                // rope it off, the ring round it too, and the volunteer keeping watch below it
+                if rope {
+                    if !freeRect(x - 7, y - 6, 19, 15, [0, 1], 0) { continue }
+                    mark(x - 7, y - 6, 19, 15)
+                    var a = 0.0
+                    while a < 6.283 {
+                        let X = Num.round(x + cos(a) * 6), Y = Num.round(y + sin(a) * 4.8)
+                        if inB(X, Y) && T[Int(Y) * W + Int(X)] == 1 { base[Int(Y) * W + Int(X)] = Colour.pack(Num.mod(Num.round(a * 6 / 0.5), 8) == 0 ? RGB(110, 80, 50) : RGB(236, 226, 200)) }
+                        a += 0.5 / 6
+                    }
+                    bset(x + 5, y + 5, RGB(214, 52, 48)); bset(x + 6, y + 5, RGB(246, 244, 238))
+                } else {
+                    if !freeRect(x - 5, y - 5, 16, 12, [1], 0) { continue }
+                    mark(x - 5, y - 5, 16, 12)
+                }
                 let ang = -Double.pi / 2 + range(-0.7, 0.7), ph = R() * 6.28
                 var fans: (RGB, RGB, RGB, RGB, RGB, Double)? = nil
                 if R() < 0.7 { let a = pick(CLOTH), b = pick(SKIN), c = pick(HAIR), d = pick(CLOTH), e = pick(SKIN), f = R(); fans = (a, b, c, d, e, f) }
-                baskers.append(Basker(x: x, y: y, ang: ang, ph: ph, fans: fans))
+                baskers.append(Basker(x: x, y: y, ang: ang, ph: ph, fans: fans, rope: rope))
+                if rope { ropes -= 1 }
                 break
             }
         }

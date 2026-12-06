@@ -721,6 +721,7 @@ final class Happenings {
         }
         for cb in s.crabs { for dx in stride(from: -3.0, through: 3.0, by: 1) { disc(cb.x + dx, s.shoreAt(cb.x + dx) + cb.off, 3) } }
         for ck in s.chickens { disc(ck.x, ck.y, 5) }
+        for b in s.beasts where b.kind != "mongoose" && b.on != 3 { disc(b.x, b.y, b.r + 3) }
         for f in s.flags { disc(f.x + 1, f.y, 4) }
         for cp in s.camps { disc(cp.x + 4, cp.y + 5, 9) }
         for tr in s.trucks { for k in 0..<6 { disc(tr.x + 8, tr.y + 4 + Double(k) * 2, 3) }; disc(tr.x + 9, tr.y + 10, 4) }

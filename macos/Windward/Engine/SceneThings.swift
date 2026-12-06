@@ -26,7 +26,7 @@ struct Board { var x, y: Double; var c: RGB }
 /// A towel, and whatever its people bring with them (an umbrella, a chair): nothing on the sand but the
 /// fixtures is just there; it comes with someone, goes up when they've set out the towel, and goes home with them.
 struct Towel { var x, y: Double; var fab: [RGB]; var r: [Double]; var vis: Double; var umb: Umbrella? = nil; var chair: Chair? = nil; var board: Board? = nil }
-struct Basker { var x, y, ang, ph: Double; var fans: (RGB, RGB, RGB, RGB, RGB, Double)? }
+struct Basker { var x, y, ang, ph: Double; var fans: (RGB, RGB, RGB, RGB, RGB, Double)?; var rope = false }
 /// A family's pop-up tent: where it's pitched, its canvas, the family and their cooler. It's up only while
 /// they're there (see Happenings.pitch).
 struct Camp { var x, y: Double; var ppl: [(RGB, RGB, RGB, Double)]; var cooler: RGB; var c: RGB }

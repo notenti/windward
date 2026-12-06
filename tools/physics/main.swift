@@ -50,7 +50,7 @@ extension UnsafeMutablePointer where Pointee == UInt32 { func initialized(_ v: U
 let U = UnsafeMutablePointer<Float>.allocate(capacity: GU.allCases.count)
 let palms = UnsafeMutablePointer<UInt8>.allocate(capacity: Scene.GPU_PALMS)
 let rain = UnsafeMutablePointer<Float>.allocate(capacity: 65_536 * 4)
-let gp = GPUFrame(U: U, towels: layer(), under: layer(), mid: layer(), top: layer(), rain: layer(), lights: layer(),
+let gp = GPUFrame(U: U, towels: layer(), under: layer(), mid: layer(), top: layer(), rain: layer(), lights: layer(), shade: layer(),
                   palms: palms, palmCapacity: Scene.GPU_PALMS, rainRecords: rain, rainCapacity: 65_536)
 
 var bad = 0
