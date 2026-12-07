@@ -9,7 +9,12 @@
 // a family to come brings the tent, rolled up, and the cooler, and the tent goes up once they're there; the
 // last to go takes it down before they leave, and carries it off.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// someone at a place on the land: `kind` 0 a camper at tent `i` (`k` which of the family), 1 someone in
 /// the queue at food truck `i` (`k` their place in it), 2 the couple watching basking turtle `i`, 3 whoever

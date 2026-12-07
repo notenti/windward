@@ -5,7 +5,12 @@
 // Each stage draws its random numbers in a fixed order, so the same seed always gives the same place.
 // The water depth and the land bands are stored as Float, which also fixes where their edges fall.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Something that casts a shadow: a pixel standing from height k0 to k1 (see Scene.cast).
 struct Caster { var x: Float, y: Float, k0: Float, k1: Float, s: UInt8 }

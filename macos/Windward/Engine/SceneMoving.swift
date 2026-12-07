@@ -1,7 +1,12 @@
 // The scene builder, continued: everything that moves, the caustic grid and
 // the wave noise, palm sprites, the cloud and fog fields, and the GPU's fixed data for the place.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 struct WhaleKind { var L, B: Double; var c, hi: RGB; var fin: Double; var finC: RGB; var fluke: Bool; var period: (Double, Double); var blow: String; var mottle = false, callus = false, orca = false }
 /// A whale travels with its group (a mother and calf, an orca pod): ox, oy is its place in the group's formation,

@@ -3,7 +3,12 @@
 // conversions for hashing, rounding with halves up (also below zero), and a remainder that keeps the
 // dividend's sign.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum Num {
     /// A double's integer part, wrapped to 32 bits.

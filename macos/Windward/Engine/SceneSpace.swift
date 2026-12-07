@@ -7,7 +7,12 @@
 // water is clear and swings out around piers, villas, rocks, moored boats, swimmers and every course worked
 // out before it. Courses never cross, so whatever their speeds, nothing ever sails through anything else.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// A box around a thing's centre, in art pixels: x0...x1 across, y0...y1 down.
 struct Box {

@@ -238,3 +238,12 @@ jobs:
         run: |
           assets=(Windward.zip); [ -f appcast.xml ] && assets+=(appcast.xml)
           gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" --title "Windward ${TAG#v}" --notes-file .github/release-notes.md
+
+  # windward.day, from the same commit as the release just published: its live beach runs this engine
+  site:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: ./.github/workflows/site.yml
+    with:
+      deploy: true
+    secrets: inherit

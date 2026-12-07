@@ -1,7 +1,12 @@
 // The scene builder, continued: drawing helpers, a real place's roads and buildings, structures
 // (piers, villas, lighthouses, bars, wrecks).
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 typealias P2 = SIMD2<Double>
 

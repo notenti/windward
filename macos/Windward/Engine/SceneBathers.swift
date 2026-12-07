@@ -7,7 +7,12 @@
 // towels' people (see Happenings.flow); only when the clock races on faster than anyone could swim does the
 // rest of the crowd simply come and go.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum BathKind: Int { case swimmer, snorkeler, surfer }
 /// one of the people who swim or surf (riders on the waves aren't: they come and go off the edge of the scene)

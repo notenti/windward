@@ -4,3 +4,8 @@ dist/
 build/
 osm/
 .cloudflare/
+# web/build.sh: the web engine build, and what it puts in site/live/ (the runtime there, live.js and worker.js, is kept)
+web/.build/
+site/live/*
+!site/live/live.js
+!site/live/worker.js
