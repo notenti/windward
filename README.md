@@ -31,9 +31,8 @@ Click the waves icon in the menu bar to:
 
 * **Pick a beach** on a pixel map of the islands, keep **A new beach every day**, or **Shuffle**.
 * **Change the weather**, or leave it to suit the beach.
-* **Play the day's highlights:** a whole day at this beach in a few minutes.
 * **Show conditions on the desktop:** the beach, weather, sunrise and sunset, crowd and tide, in a corner.
-* **Pause** it, or open **Settings…** (⌘,) for pixel size, smoothness, what to do on battery, and Open at login.
+* **Pause** it, or open **Settings…** (⌘,) for smoothness, what to do on battery, and Open at login.
 
 ## Uninstall
 

@@ -5,7 +5,6 @@ import Cocoa
 @MainActor
 final class SettingsWindowController: NSWindowController {
     private let changed: () -> Void
-    private let pixels = NSPopUpButton()
     private let smoothness = NSPopUpButton()
     private let battery = NSPopUpButton()
     private let login = NSButton(checkboxWithTitle: "Open Windward at login", target: nil, action: nil)
@@ -19,10 +18,9 @@ final class SettingsWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
         super.init(window: window)
 
-        pixels.addItems(withTitles: PIXEL_SIZES.map(\.name))
         smoothness.addItems(withTitles: FRAME_RATES.map { "\($0.name) (\($0.fps) frames a second)" })
         battery.addItems(withTitles: BATTERY_MODES.map { $0.id == "slow" ? "\($0.name) (4 frames a second)" : $0.name })
-        for (control, action) in [(pixels, #selector(pickPixels)), (smoothness, #selector(pickSmoothness)), (battery, #selector(pickBattery))] {
+        for (control, action) in [(smoothness, #selector(pickSmoothness)), (battery, #selector(pickBattery))] {
             control.target = self; control.action = action
         }
         login.target = self; login.action = #selector(toggleLogin)
@@ -34,7 +32,6 @@ final class SettingsWindowController: NSWindowController {
 
         func right(_ s: String) -> NSTextField { let l = NSTextField(labelWithString: s); l.alignment = .right; return l }
         let grid = NSGridView(views: [
-            [right("Pixel size:"), pixels],
             [right("Smoothness:"), smoothness],
             [right("On battery:"), battery],
             [NSGridCell.emptyContentView, note],
@@ -44,7 +41,7 @@ final class SettingsWindowController: NSWindowController {
         grid.rowAlignment = .firstBaseline
         grid.rowSpacing = 10
         grid.columnSpacing = 8
-        grid.row(at: 4).topPadding = 6
+        grid.row(at: 3).topPadding = 6
         grid.translatesAutoresizingMaskIntoConstraints = false
 
         let content = NSView()
@@ -63,14 +60,12 @@ final class SettingsWindowController: NSWindowController {
 
     override func showWindow(_ sender: Any?) {
         // read the settings fresh each time: Open at Login can also change in System Settings
-        pixels.selectItem(at: PIXEL_SIZES.firstIndex { $0.scale == Settings.scale } ?? 1)
         smoothness.selectItem(at: FRAME_RATES.firstIndex { $0.fps == Settings.fps } ?? 2)
         battery.selectItem(at: BATTERY_MODES.firstIndex { $0.id == Settings.battery } ?? 0)
         login.state = LoginItem.isOn ? .on : .off
         super.showWindow(sender)
     }
 
-    @objc private func pickPixels() { Settings.scale = PIXEL_SIZES[pixels.indexOfSelectedItem].scale; changed() }
     @objc private func pickSmoothness() { Settings.fps = FRAME_RATES[smoothness.indexOfSelectedItem].fps; changed() }
     @objc private func pickBattery() { Settings.battery = BATTERY_MODES[battery.indexOfSelectedItem].id; changed() }
     @objc private func toggleLogin() {
