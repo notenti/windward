@@ -473,7 +473,15 @@ extension Scene {
         cg = 9; cgw = Int((Wd / cg).rounded(.up)) + 2; cgh = Int((Hd / cg).rounded(.up)) + 2
         cox = [Float](repeating: 0, count: cgw * cgh); coy = cox; cph = cox
         for i in 0..<(cgw * cgh) { cox[i] = Float(R() * cg); coy[i] = Float(R() * cg); cph[i] = Float(R() * 6.28) }
-        breakN = (0..<(W * 4)).map { Float(Noise.vnoise(Double($0) * 0.08, 1.3, sd + 50)) }
+        // the line the swell runs in to: the shore smoothed over nine columns each side, so the waves follow the
+        // coast's broad shape rather than every notch of the sand (which made each crest a copy of the beach's
+        // stair steps). It stays within the shore's own highs and lows over that span, which the surfers' band
+        // (above) is reserved for.
+        swellShore = (0..<W).map { x in
+            var s = 0.0, wsum = 0.0
+            for k in max(0, x - 9)...min(W - 1, x + 9) { let w = Double(10 - abs(k - x)); s += Double(shore[k]) * w; wsum += w }
+            return Float(s / wsum)
+        }
     }
 
     // MARK: - palm sprites
@@ -569,7 +577,7 @@ extension Scene {
     // MARK: - what the GPU needs that never changes for this place
 
     struct GPUStatic {
-        var T: [UInt8], dn: [Float], flags: [UInt8], shore: [Float], breakN: [Float], cox: [Float], coy: [Float], cph: [Float]
+        var T: [UInt8], dn: [Float], flags: [UInt8], shore: [Float], swellShore: [Float], cox: [Float], coy: [Float], cph: [Float]
         var over: [UInt32], canopy: [UInt32]
         var palmStart: [UInt32], palmList: [UInt32], palmInfo: [UInt32], palmAtlas: [UInt32]
         /// the light the lamps, windows and fires throw on what's around them after dark (see lightMap)
@@ -682,7 +690,7 @@ extension Scene {
             let x0 = Int(info[p * 5]), y0 = Int(info[p * 5 + 1]), bw = Int(info[p * 5 + 2]), bh = Int(info[p * 5 + 3])
             if bw > 0 && bh > 0 { for y in y0..<(y0 + bh) { for x in x0..<(x0 + bw) { list[Int(fill[y * W + x])] = UInt32(p); fill[y * W + x] += 1 } } }
         }
-        return GPUStatic(T: T, dn: dn, flags: flags, shore: shore, breakN: breakN, cox: cox, coy: coy, cph: cph, over: over, canopy: canopy,
+        return GPUStatic(T: T, dn: dn, flags: flags, shore: shore, swellShore: swellShore, cox: cox, coy: coy, cph: cph, over: over, canopy: canopy,
                          palmStart: counts, palmList: list, palmInfo: info, palmAtlas: atlas, lmap: lightMap())
     }
 }

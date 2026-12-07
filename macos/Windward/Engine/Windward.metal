@@ -26,6 +26,22 @@ static inline float hash2(int x, int y, int s) {
     return float(h ^ (h >> 16)) / 4294967296.0;
 }
 
+// smooth noise along a row: one row for each wave, so no two waves are alike (Swell.vn1 in SceneDraw.swift)
+static inline float vn1(float x, int row, int s) {
+    const float xi = floor(x), f = x - xi, k = f * f * (3.0 - 2.0 * f);
+    const float a = hash2(int(xi), row, s), b = hash2(int(xi) + 1, row, s);
+    return a + (b - a) * k;
+}
+
+// how far a wave's crest sits off the even spacing at column x: a little early or late as a whole, and
+// bowed and chopped along its length in its own way, kept inside its own stretch of sea (Swell.off in SceneDraw.swift)
+static inline float swellOff(float x, int set, int sd, float P, float lim) {
+    const float shift = (hash2(set, 11, sd + 63) - 0.5) * 0.24 * P;
+    const float bow = (vn1(x / 12.0, set, sd + 64) - 0.5) * 2.4 + (vn1(x / 45.0, set, sd + 65) - 0.5) * 2.4
+                    + (vn1(x / 3.0, set, sd + 69) - 0.5) * 1.6;   // and a little chop along it
+    return clamp(shift + bow, -lim, lim);
+}
+
 static inline float3 unpackc(uint v) { return float3(v & 255u, (v >> 8) & 255u, (v >> 16) & 255u); }
 // blend toward a colour, then drop the fraction (Colour.mixP)
 static inline float3 mixP(float3 v, float3 c, float a) { return floor(v * (1.0 - a) + c * a); }
@@ -55,7 +71,7 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
                                device const uchar*  flags   [[buffer(4)]],
                                device const uchar*  wsh     [[buffer(5)]],
                                device const float*  shore   [[buffer(6)]],
-                               device const float*  breakN  [[buffer(7)]],
+                               device const float*  swellS  [[buffer(7)]],
                                device const float*  cox     [[buffer(8)]],
                                device const float*  coy     [[buffer(9)]],
                                device const float*  cph     [[buffer(10)]],
@@ -125,20 +141,33 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
             }
             const float dvert = shore[x] - float(y);
             const bool rock = fl & 2u;
-            const float dw = dvert > 0.0 && !rock ? dvert : (dvert > 0.0 ? max(dn, dvert) : 1e9);
+            // out at sea the waves run in on the smoothed shore, closing on the real one as they reach it
+            const float dsw = dvert + (swellS[x] - shore[x]) * clamp(dvert / (surfZone * 0.5), 0.0, 1.0);
+            const float dw = dvert > 0.0 && !rock ? dsw : (dvert > 0.0 ? max(dn, dsw) : 1e9);
             if (dw < surfZone) {
-                const float waveP = U[U_waveP];
-                const float pos = dw + U[U_waveOff] + breakN[x] * 6.0;
-                const float ph = fmod(fmod(pos, waveP) + waveP, waveP);
-                const int set = int(U[U_waveSet]) + int(floor(pos / waveP));
-                const int bi = (x + set * 37) % (W * 4);
-                if (bi >= 0) {
-                    const float br = breakN[bi];
-                    if (br > 0.45 - (surfZone - dw) / surfZone * 0.3 * min(1.4, surfAmp)) {
-                        const float strength = (0.3 + (1.0 - dw / surfZone) * 0.5) * min(1.25, 0.6 + surfAmp * 0.4);
-                        if (ph < 1.0 + surfAmp * 0.3) { c = mixP(c, FOAM, min(1.0, strength)); crest = U[U_bio] > 0.5; }
-                        else if (ph < 2.4 + surfAmp * 1.2 && bay(x, y) < 0.35 + surfAmp * 0.1) c = mixP(c, FOAM, strength * 0.5);
-                    }
+                // which wave this pixel belongs to: counted the same all the way in, and split halfway
+                // between crests, so each wave can sit a little off the even spacing without being cut
+                const float P = U[U_waveP], B = (2.4 + surfAmp * 1.2) * 1.3, lim = (P - B) * 0.5 - 0.5;
+                const int sd = int(U[U_sd]);
+                const float kc = floor((dw + U[U_waveOff]) / P + 0.5 - B / (2.0 * P));
+                const int set = int(U[U_waveSet]) + int(kc);
+                const float ph = dw + U[U_waveOff] - kc * P + swellOff(float(x), set, sd, P, lim);
+                // the swell comes in sets: a few bigger waves, then a lull, and no two the same size
+                const float size = 0.45 + 0.7 * vn1(float(set) / 5.0, 3, sd + 62) + 0.3 * (hash2(set, 7, sd + 61) - 0.5);
+                // where along its length it breaks: patches of its own length, ragged at the edges, more of it
+                // the bigger it is and the nearer in it gets
+                const float near = 1.0 - dw / surfZone, Lb = 8.0 + 12.0 * hash2(set, 13, sd + 67);
+                const float m = vn1(float(x) / Lb, set, sd + 66) * 0.75 + vn1(float(x) / 3.5, set, sd + 68) * 0.25;
+                const float thr = 0.3 - near * 0.32 * min(1.4, surfAmp) - (size - 0.8) * 0.5;
+                // and where the break ends, it thins away to nothing rather than stopping in a straight edge
+                const float e = clamp((m - thr) / 0.14, 0.0, 1.0);
+                if (e > 0.0 && ph >= 0.0) {
+                    // it comes in out of the open sea gently rather than appearing at the edge of the surf
+                    const float fade = clamp((surfZone - dw) / (surfZone * 0.2), 0.0, 1.0);
+                    const float strength = (0.3 + near * 0.5) * min(1.25, 0.6 + surfAmp * 0.4) * (0.9 + 0.3 * size) * fade * (0.75 + 0.25 * e);
+                    const float wide = clamp(size, 0.7, 1.3) * (0.3 + 0.7 * e);
+                    if (ph < (1.0 + max(0.0, 0.7 - surfAmp) * 0.9 + surfAmp * 0.3) * wide) { c = mixP(c, FOAM, min(1.0, strength)); crest = U[U_bio] > 0.5; }
+                    else if (ph < (2.4 + surfAmp * 1.2) * wide && bay(x, y) < 0.42 + surfAmp * 0.1) c = mixP(c, FOAM, strength * 0.5);
                 }
             }
             const float swash = 2.2 + 1.6 * precise::sin(U[U_s09] + float(x) * 0.035) + U[U_swT];

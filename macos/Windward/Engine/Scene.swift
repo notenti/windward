@@ -122,8 +122,8 @@ final class Scene {
     var poolSwimmers: [PoolSwimmer] = [], diver: P2? = nil, rockTorches: [P2] = []
     /// street lamps along the roads and the promenade, lit after dark
     var streetLamps: [P2] = []
-    // the caustic grid, the breaking-wave noise, the cloud and fog fields
-    var cg = 9.0, cgw = 0, cgh = 0, cox: [Float] = [], coy: [Float] = [], cph: [Float] = [], breakN: [Float] = []
+    // the caustic grid, the swell's shoreline (see swellShore), the cloud and fog fields
+    var cg = 9.0, cgw = 0, cgh = 0, cox: [Float] = [], coy: [Float] = [], cph: [Float] = [], swellShore: [Float] = []
     var cloudTex: NoiseTex? = nil, fogTex: NoiseTex? = nil
     /// where each car was drawn this frame, for its lights
     var carState: [(on: Bool, x: Double, y: Double, ux: Double, uy: Double)] = []
