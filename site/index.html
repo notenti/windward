@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Windward">
 <meta property="og:title" content="Windward">
-<meta property="og:description" content="Procedurally generated beaches for your desktop. Free for macOS 13 or later.">
+<meta property="og:description" content="Procedurally generated beaches for your desktop. Available for macOS 13 or later.">
 <meta property="og:url" content="https://windward.day/">
 <meta property="og:image" content="https://windward.day/og.png">
 <meta property="og:image:type" content="image/png">
@@ -18,21 +18,18 @@
 <meta property="og:image:alt" content="Windward: a pixel-art beach seen from above, with the words Procedurally generated beaches for your desktop and a Download for Mac button">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Windward">
-<meta name="twitter:description" content="Procedurally generated beaches for your desktop. Free for macOS 13 or later.">
+<meta name="twitter:description" content="Procedurally generated beaches for your desktop. Available for macOS 13 or later.">
 <meta name="twitter:image" content="https://windward.day/og.png">
 <meta name="twitter:image:alt" content="Windward: a pixel-art beach seen from above, with the words Procedurally generated beaches for your desktop and a Download for Mac button">
 <link rel="canonical" href="https://windward.day/">
 <meta name="theme-color" content="#13498a">
 <link rel="icon" href="icon.png">
-<link rel="preload" as="image" href="beaches/waikiki.png">
+<link rel="modulepreload" href="live/live.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* One beach, full screen, as the app draws it (beaches/*.png: 480x300 stills from tools/snapshot at half past noon,
-   clear, seed 1, scaled up crisply). They're pictures, not the app: render them again when a beach's look changes.
-   Over them, where it can run, the beach itself, live (live/: the app's engine on WebGPU, built by web/build.sh),
-   at the same 480x300, so it sits exactly on its still. */
+/* One full-screen beach, rendered by the app's engine on WebGPU when available. */
 :root{
   --ink:#fffaf0; --ink-dim:rgba(255,250,240,.8); --sea:#0d3566; --cream:#fdf3dc; --edge:#1b2a3a;
   --pixel:"Pixelify Sans",ui-monospace,monospace; --sans:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,sans-serif;
@@ -44,9 +41,7 @@ a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:3px solid var(--cream);outline-offset:3px}
 
-/* the beach: two layers, so one can fade in over the other */
-.beach{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;image-rendering:pixelated;image-rendering:crisp-edges;transition:opacity 1.2s ease}
-.beach.out{opacity:0}
+.beach{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;image-rendering:pixelated;image-rendering:crisp-edges}
 /* the sea at the top darkens a little more, for the words on it */
 .shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,30,62,.62) 0%,rgba(8,30,62,.28) 34%,rgba(8,30,62,0) 52%),linear-gradient(0deg,rgba(6,18,32,.45) 0%,rgba(6,18,32,0) 18%)}
 
@@ -81,13 +76,12 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
   .beach{object-position:58% 60%}
   .shade{background:linear-gradient(180deg,rgba(8,30,62,.7) 0%,rgba(8,30,62,.35) 45%,rgba(8,30,62,0) 65%),linear-gradient(0deg,rgba(6,18,32,.5) 0%,rgba(6,18,32,0) 20%)}
 }
-@media (prefers-reduced-motion:reduce){.beach{transition:none}}
 </style>
 </head>
 <body>
-<img class="beach" id="a" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward: people on the sand, surfers in the water, palms along the road">
-<img class="beach out" id="b" alt="" aria-hidden="true">
-<canvas class="beach out" id="live" aria-hidden="true"></canvas>
+<noscript><img class="beach" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward"></noscript>
+<img class="beach" id="still" alt="" hidden>
+<canvas class="beach" id="live" aria-hidden="true" hidden></canvas>
 <div class="shade"></div>
 
 <header class="top">
@@ -103,7 +97,7 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
       <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
       Download for Mac
     </a>
-    <span class="req">Free · macOS 13 or later</span>
+    <span class="req">macOS 13 or later</span>
   </div>
 </main>
 
@@ -115,7 +109,7 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 
 <script type="module">
 import { startLive } from "./live/live.js";
-// Fourteen beaches, one at a time: on their own every eight seconds, or with the arrows (and ← →).
+// Browse beaches with the buttons or arrow keys. Stills also advance every eight seconds.
 const BEACHES = [
   ["waikiki", "Waikīkī Beach", "Honolulu · Oʻahu"], ["hanauma", "Hanauma Bay", "Southeast Oʻahu"],
   ["lanikai", "Lanikai Beach", "Windward Oʻahu"], ["kailua", "Kailua Beach", "Windward Oʻahu"],
@@ -126,47 +120,52 @@ const BEACHES = [
   ["makena", "Mākena · Big Beach", "South Maui"], ["hookipa", "Hoʻokipa", "North Shore · Maui"],
   ["waianapanapa", "Waiʻānapanapa", "Hāna Coast · Maui"],
 ];
-const layers = [document.getElementById("a"), document.getElementById("b")], nameEl = document.getElementById("name");
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let at = 0, front = 0, timer, ask = 0;
-// the beach running live, today's, at the visitor's time of day; then it stays until they move on, as the app does
+const nameEl = document.getElementById("name");
+const still = document.getElementById("still");
 const canvas = document.getElementById("live");
-let liveAt = -1, liveFailed = false;
-const live = startLive(canvas, {
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let at = 0, timer, stillRequest = 0;
+let live = startLive(canvas, {
   onReady(coast) {
-    if (BEACHES[at][0] !== coast) return; // they've moved on since
-    liveAt = at; canvas.classList.remove("out"); label();
+    if (BEACHES[at][0] !== coast) return;
+    canvas.hidden = false;
+    label();
   },
-  onFail() { liveAt = -1; liveFailed = true; canvas.classList.add("out"); label(); schedule(); },
+  onFail() {
+    live = null;
+    canvas.hidden = true;
+    show(at);
+  },
 });
-const label = () => { const [, name, place] = BEACHES[at]; nameEl.innerHTML = `${name}<small>${place}${liveAt === at ? " · live now" : ""}</small>`; };
-const src = (k) => `beaches/${BEACHES[(k + BEACHES.length) % BEACHES.length][0]}.png`;
+const label = () => { const [, name, place] = BEACHES[at]; nameEl.innerHTML = `${name}<small>${place}</small>`; };
+function showStill(coast, name) {
+  const img = new Image(), request = ++stillRequest;
+  img.onload = () => {
+    if (request !== stillRequest) return;
+    still.src = img.src;
+    still.alt = `${name} in Windward`;
+    still.hidden = false;
+    label();
+  };
+  img.src = `beaches/${coast}.png`;
+}
 function show(k) {
   at = (k + BEACHES.length) % BEACHES.length;
-  const [, name, place] = BEACHES[at], img = new Image(), mine = ++ask;
-  img.onload = () => {
-    if (mine !== ask) return; // a later click asked for another beach
-    const back = layers[1 - front];
-    back.src = img.src; back.alt = `${name} in Windward`; back.removeAttribute("aria-hidden");
-    back.classList.remove("out"); layers[front].classList.add("out"); layers[front].setAttribute("aria-hidden", "true");
-    front = 1 - front;
-    label();
-    new Image().src = src(at + 1); // the next one, ready
-  };
-  img.src = src(at);
-  // the live beach fades back to the still while the next one's built (a moment), then in again
-  if (live && !liveFailed) { liveAt = -1; canvas.classList.add("out"); live.show(BEACHES[at][0]); }
+  const [coast, name] = BEACHES[at];
+  if (live) live.show(coast);
+  else showStill(coast, name);
   schedule();
 }
-// the stills change on their own; a live beach is left to be watched
-function schedule() { clearTimeout(timer); if (!still && (!live || liveFailed)) timer = setTimeout(() => show(at + 1), 8000); }
+function schedule() {
+  clearTimeout(timer);
+  if (!live && !reducedMotion && !document.hidden) timer = setTimeout(() => show(at + 1), 8000);
+}
 document.getElementById("next").onclick = () => show(at + 1);
 document.getElementById("prev").onclick = () => show(at - 1);
 addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(at + 1); if (e.key === "ArrowLeft") show(at - 1); });
 document.addEventListener("visibilitychange", () => { live?.visible(!document.hidden); document.hidden ? clearTimeout(timer) : schedule(); });
-live?.show(BEACHES[at][0]);
-new Image().src = src(1);
-schedule();
+live?.visible(!document.hidden);
+show(0);
 </script>
 </body>
 </html>

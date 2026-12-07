@@ -1,5 +1,4 @@
-// The live beach for the page: hands a canvas to worker.js, which runs Windward's engine in it. The stills stay
-// underneath, so where this can't run (no WebGPU, a phone, reduced motion, Save-Data) nothing changes.
+// Hand a canvas to worker.js to run Windward's engine. The page uses stills when live rendering is unavailable.
 //
 //   const live = startLive(canvas, { onReady(coast) {}, onFail() {} });   // null if it won't run here
 //   live.show("waikiki"); live.visible(false);
@@ -17,9 +16,16 @@ export function canRun() {
 export function startLive(canvas, { onReady, onFail }) {
   if (!canRun()) return null;
   canvas.width = W; canvas.height = H;
-  const worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
-  const off = canvas.transferControlToOffscreen();
-  worker.postMessage({ canvas: off, W, H }, [off]);
+  let worker;
+  try {
+    worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
+    const off = canvas.transferControlToOffscreen();
+    worker.postMessage({ canvas: off, W, H }, [off]);
+  } catch (e) {
+    worker?.terminate();
+    console.info("Windward: no live beach here:", e.message);
+    return null;
+  }
   let dead = false;
   const die = (why) => { if (dead) return; dead = true; worker.terminate(); console.info("Windward: no live beach here:", why); onFail?.(why); };
   worker.onmessage = ({ data }) => { if (data.ready) onReady?.(data.ready); if (data.failed) die(data.failed); };

@@ -179,14 +179,13 @@ async function check({ coast: k, seed, unix, hour, weather }) {
 let started = null, wanted = null;
 onmessage = async ({ data }) => {
   try {
-    if (data.canvas) { W = data.W; H = data.H; started = start(data.canvas); await started; if (wanted) await show(wanted); return; }
+    if (data.canvas) { W = data.W; H = data.H; started = start(data.canvas); await started; return; }
     if (data.check) { await started; const px = await check(data.check); postMessage({ checked: px }, [px.buffer]); return; }
     if ("visible" in data) { visible = data.visible; if (visible && !timer && coast && !failed) tick(); return; }
-    if (data.coast) {
-      wanted = data.coast;
-      if (!started || !x || !device) return; // shown once started
+    if (data.coast && started) {
+      wanted = data;
       await started;
-      if (wanted === data.coast) await show(data.coast);
+      if (!failed && wanted === data) await show(data.coast);
     }
   } catch (e) { fail(e); }
 };
