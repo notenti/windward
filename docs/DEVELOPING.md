@@ -113,7 +113,7 @@ tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real
 
 ## The live beach on the site
 
-windward.day runs the app's own engine. `web/` compiles `macos/Windward/Engine/*.swift` (all but `Engine.swift`, the Metal host) to WebAssembly, and `web/shaders/` has `Windward.metal`'s two kernels in WGSL, for WebGPU. The page shows its still at once, then fades into today's beach running live at the visitor's time of day, in a Web Worker (`site/live/`). Where it can't run (no WebGPU, a phone, reduced motion, Save-Data) the stills stay as they were.
+windward.day runs the app's own engine. `web/` compiles `macos/Windward/Engine/*.swift` (all but `Engine.swift`, the Metal host) to WebAssembly, and `web/shaders/` has `Windward.metal`'s two kernels in WGSL, for WebGPU. The page shows today's beach as soon as the Web Worker (`site/live/`) renders it at the visitor's time of day. Stills are used when live rendering is unavailable, such as with no WebGPU, a phone, reduced motion, or Save-Data.
 
 It needs the swift.org toolchain and its Swift SDK for WebAssembly, of exactly the same version ([swift.org's guide](https://www.swift.org/documentation/articles/wasm-getting-started.html)). Xcode's Swift can't build for it. Then:
 
@@ -143,5 +143,5 @@ The engine files build for both: on WebAssembly they use FoundationEssentials (a
 | `docs/` | the README's pictures (`windward.gif`, from `tools/snapshot/`) and this file |
 | `tools/islands.py` | draws the islands' coastlines for the beach map, from OpenStreetMap |
 | `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
-| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes. `site/live/` runs the beach live over them. Changes to it on `main`, and each release, deploy it to Cloudflare (`.github/workflows/site.yml`, `cloudflare.config.ts`), as does `npm run deploy` |
+| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes. `site/live/` runs the beach live where supported. Changes to it on `main`, and each release, deploy it to Cloudflare (`.github/workflows/site.yml`, `cloudflare.config.ts`), as does `npm run deploy` |
 | `web/` | the engine for the web: the WebAssembly package (`Package.swift`, `Sources/`), the WGSL kernels (`shaders/`), `build.sh`, and the checks against the app (`check.sh`, `check/`, `check-port.sh`) |
