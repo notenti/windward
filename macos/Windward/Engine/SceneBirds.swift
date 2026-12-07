@@ -3,7 +3,12 @@
 // in the bird's own frame (u forward, v to its right) and every art pixel near it asks which part it falls in,
 // so it reads the same at any heading. Colours are the caller's: this only says which part each pixel is.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum BirdPart: Int { case body, head, bill, wing, tip, tail }
 

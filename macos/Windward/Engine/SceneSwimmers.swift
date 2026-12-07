@@ -3,7 +3,12 @@
 // part most of it is. The head is at (0, 0), so a sprite sits where swimmerAt and snorkelerAt say they are.
 // Most of a swimmer is under the surface: those parts are told apart so the caller can draw them faint.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum SwimPart: Int {
     case hair, skin, mask, tube, fin, board, suit

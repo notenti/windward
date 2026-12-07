@@ -21,7 +21,12 @@
 // Everything that stays about one place claims its patch (the land's occupancy, the sand's or the rock's
 // space grid) so nothing else is put there and nobody walks through it.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 struct Beast {
     var kind: String
@@ -373,14 +378,14 @@ extension Scene {
                 let a = t * 0.07 + g.ph, x = g.x + cos(a) * g.rx, y = g.y + sin(a * 2) * g.ry * 0.5
                 let hx = -sin(a) * g.rx, hy = cos(a * 2) * g.ry, l = max(0.01, Num.hypot(hx, hy)), c = hx / l, s = hy / l
                 if x < -8 || y < -8 || x >= Wd + 8 || y >= Hd + 8 { continue }
-                let alt = 22.0, sa = Scene.airShade(alt), sv = liveSV, sxo = Num.round(sv.x * alt), syo = Num.round(sv.y * alt)
+                let alt = 22.0
                 var px: [(Double, Double, Bool)] = []
                 for dy in -5...5 { for dx in -5...5 {
                     let u = Double(dx) * c + Double(dy) * s, v = -Double(dx) * s + Double(dy) * c
                     if u <= 2 && u >= -1.2 && abs(v) <= (2 - u) * 1.4 { px.append((Double(dx), Double(dy), abs(v) < 1)) }
                 } }
                 let X = Num.round(x), Y = Num.round(y)
-                for (dx, dy, _) in px { plot(X + dx + sxo, Y + dy + syo, Colour.SHADOW, sa) }
+                airShape(px.map { (Int($0.0), Int($0.1)) }, X, Y, alt) { plot($0, $1, Colour.SHADOW, $2) }
                 for (dx, dy, mid) in px { plot(X + dx, Y + dy, mid ? Colour.mix(g.c, Colour.WHITE, 0.35) : g.c, 1) }
                 plot(X, Y, RGB(30, 30, 36), 1)
             }

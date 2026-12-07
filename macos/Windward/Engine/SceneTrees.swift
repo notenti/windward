@@ -1,6 +1,11 @@
 // The scene builder, continued: villages of little houses, and trees.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// A palm: its fronds, its sway phase and how tall it stands (for its shadow). The seven sway poses are
 /// worked out once each (palmSprite).

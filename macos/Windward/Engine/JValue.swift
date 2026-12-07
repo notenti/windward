@@ -1,7 +1,14 @@
 // The engine's data (Data/coasts.json, Data/sites.json): JSON values whose objects keep their key order
 // (it decides seeds and weather picks), with reads that fall back to a default when a field is missing.
 
+// The web build (web/) compiles these files to WebAssembly with FoundationEssentials: all of Foundation would
+// bring ICU, most of the download
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 indirect enum JValue {
     case null
@@ -138,8 +145,16 @@ enum EngineData {
     /// for a look at a beach shown closer or further off than it is (tools/sizes): the share of the site across the view
     nonisolated(unsafe) static var zoomOverride: Double?
 
+    /// The files themselves, for the web build, which has no files to read (web/Sources/WindwardWeb/Web.swift).
+    nonisolated(unsafe) static var provided: [String: Data] = [:]
+
     private static func load(_ name: String) -> JValue {
+        if let d = provided[name] { return (try? JValue.parse(d)) ?? .null }
+        #if os(WASI)
+        guard let dir = directory else { return .null }
+        #else
         let dir = directory ?? Bundle.main.resourceURL!.appendingPathComponent("Data")
+        #endif
         return (try? JValue.parse(Data(contentsOf: dir.appendingPathComponent(name)))) ?? .null
     }
     static var all: JValue { if let c = coasts { return c }; let c = load("coasts.json"); coasts = c; return c }

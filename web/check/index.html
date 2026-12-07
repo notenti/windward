@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Windward: web against app</title>
+<style>
+body{margin:24px;background:#10141a;color:#e8e6e1;font:14px/1.4 ui-monospace,monospace}
+h1{font-size:18px;margin:0 0 4px} p{margin:0 0 16px;color:#9aa3ad}
+.case{display:grid;grid-template-columns:repeat(3,480px);gap:8px;margin:0 0 28px}
+.case h2{grid-column:1/-1;font-size:14px;margin:0}
+canvas{width:480px;height:300px;image-rendering:pixelated;background:#000}
+.pass{color:#7bd88f}.fail{color:#ff7a6b}
+</style>
+<h1>The web build against the app</h1>
+<p>Each row: the app (tools/snapshot, Metal) · the web (WebAssembly, WebGPU) · where they differ, in red. Served by web/check.sh.</p>
+<div id="out"></div>
+<p id="sum">Starting…</p>
+<script type="module">
+// The frames web/check.sh renders with the app; the web engine makes each the same way (see check() in worker.js).
+const CASES = [
+  ["midday", "waikiki", 13, "2026-12-07", "auto"], ["night", "pipeline", 19.5, "2026-12-07", "auto"],
+  ["storm", "hanauma", 15, "2026-12-07", "storm"], ["fog", "lanikai", 7.2, "2026-12-07", "marine"],
+  ["showers", "makapuu", 11, "2026-12-07", "showers"], ["saturday", "kaanapali", 20.6, "2026-12-05", "auto"],
+];
+// The kernel must match exactly. What's allowed is a level or two on things that move, from the C library's
+// sin and exp rounding a last bit differently from macOS's in the engine; far from any pixel that's off by more.
+const PASS = { within2: 0.9995, beyond: 0.0005 };
+const W = 480, H = 300, out = document.getElementById("out"), sum = document.getElementById("sum");
+const canvas = document.createElement("canvas");
+const worker = new Worker("/site/live/worker.js", { type: "module" });
+const off = canvas.transferControlToOffscreen();
+worker.postMessage({ canvas: off, W, H }, [off]);
+const ask = (check) => new Promise((ok, no) => {
+  worker.onmessage = ({ data }) => (data.failed ? no(new Error(data.failed)) : data.checked && ok(data.checked));
+  worker.postMessage({ check });
+});
+const picture = (rgba) => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0); return c; };
+let failures = 0;
+for (const [name, coast, hour, date, weather] of CASES) {
+  const [y, m, d] = date.split("-").map(Number), unix = new Date(y, m - 1, d, 12).getTime() / 1000;
+  const img = new Image(); img.src = `/build/webcheck/${name}.png?${Date.now()}`;
+  let web;
+  try { [web] = await Promise.all([ask({ coast, seed: 1, unix, hour, weather }), img.decode()]); }
+  catch (e) { failures++; out.insertAdjacentHTML("beforeend", `<div class="case"><h2 class="fail">${name}: ${e.message}</h2></div>`); continue; }
+  const c2 = new OffscreenCanvas(W, H).getContext("2d"); c2.drawImage(img, 0, 0);
+  const app = c2.getImageData(0, 0, W, H).data, diff = new Uint8ClampedArray(W * H * 4);
+  let same = 0, within2 = 0, maxd = 0;
+  for (let i = 0; i < W * H * 4; i += 4) {
+    const dd = Math.max(Math.abs(app[i] - web[i]), Math.abs(app[i + 1] - web[i + 1]), Math.abs(app[i + 2] - web[i + 2]));
+    if (dd === 0) same++; if (dd <= 2) within2++; if (dd > maxd) maxd = dd;
+    if (dd) { diff[i] = 255; diff[i + 1] = dd > 2 ? 230 : 40; diff[i + 2] = 40; } else { diff[i] = app[i] / 3; diff[i + 1] = app[i + 1] / 3; diff[i + 2] = app[i + 2] / 3; }
+    diff[i + 3] = 255;
+  }
+  const n = W * H, ok = within2 / n >= PASS.within2 && 1 - within2 / n <= PASS.beyond;
+  if (!ok) failures++;
+  const row = document.createElement("div"); row.className = "case";
+  row.innerHTML = `<h2 class="${ok ? "pass" : "fail"}">${ok ? "✓" : "✗"} ${name} (${coast}, ${hour} h, ${weather}): identical ${(100 * same / n).toFixed(2)}% · within 2 levels ${(100 * within2 / n).toFixed(3)}% · most ${maxd}</h2>`;
+  row.append(picture(app), picture(web), picture(diff));
+  out.append(row);
+}
+sum.className = failures ? "fail" : "pass";
+sum.textContent = failures ? `${failures} of ${CASES.length} differ more than they should.` : `All ${CASES.length} match.`;
+document.title = failures ? "✗ web check" : "✓ web check";
+</script>

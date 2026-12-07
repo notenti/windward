@@ -4,7 +4,12 @@
 // feet swinging ahead and behind; the whole of them stays within a pixel of where they are, as it always has
 // (everyone keeps out of each other's way by that much).
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum WalkPart: Int { case hair, skin, shirt, carry }
 enum DogPart: Int { case body, head, tail }

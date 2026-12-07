@@ -30,7 +30,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
 /* One beach, full screen, as the app draws it (beaches/*.png: 480x300 stills from tools/snapshot at half past noon,
-   clear, seed 1, scaled up crisply). They're pictures, not the app: render them again when a beach's look changes. */
+   clear, seed 1, scaled up crisply). They're pictures, not the app: render them again when a beach's look changes.
+   Over them, where it can run, the beach itself, live (live/: the app's engine on WebGPU, built by web/build.sh),
+   at the same 480x300, so it sits exactly on its still. */
 :root{
   --ink:#fffaf0; --ink-dim:rgba(255,250,240,.8); --sea:#0d3566; --cream:#fdf3dc; --edge:#1b2a3a;
   --pixel:"Pixelify Sans",ui-monospace,monospace; --sans:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,sans-serif;
@@ -85,6 +87,7 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 <body>
 <img class="beach" id="a" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward: people on the sand, surfers in the water, palms along the road">
 <img class="beach out" id="b" alt="" aria-hidden="true">
+<canvas class="beach out" id="live" aria-hidden="true"></canvas>
 <div class="shade"></div>
 
 <header class="top">
@@ -110,7 +113,8 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
   <button id="next" aria-label="Next beach">›</button>
 </nav>
 
-<script>
+<script type="module">
+import { startLive } from "./live/live.js";
 // Fourteen beaches, one at a time: on their own every eight seconds, or with the arrows (and ← →).
 const BEACHES = [
   ["waikiki", "Waikīkī Beach", "Honolulu · Oʻahu"], ["hanauma", "Hanauma Bay", "Southeast Oʻahu"],
@@ -125,6 +129,17 @@ const BEACHES = [
 const layers = [document.getElementById("a"), document.getElementById("b")], nameEl = document.getElementById("name");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let at = 0, front = 0, timer, ask = 0;
+// the beach running live, today's, at the visitor's time of day; then it stays until they move on, as the app does
+const canvas = document.getElementById("live");
+let liveAt = -1, liveFailed = false;
+const live = startLive(canvas, {
+  onReady(coast) {
+    if (BEACHES[at][0] !== coast) return; // they've moved on since
+    liveAt = at; canvas.classList.remove("out"); label();
+  },
+  onFail() { liveAt = -1; liveFailed = true; canvas.classList.add("out"); label(); schedule(); },
+});
+const label = () => { const [, name, place] = BEACHES[at]; nameEl.innerHTML = `${name}<small>${place}${liveAt === at ? " · live now" : ""}</small>`; };
 const src = (k) => `beaches/${BEACHES[(k + BEACHES.length) % BEACHES.length][0]}.png`;
 function show(k) {
   at = (k + BEACHES.length) % BEACHES.length;
@@ -135,17 +150,21 @@ function show(k) {
     back.src = img.src; back.alt = `${name} in Windward`; back.removeAttribute("aria-hidden");
     back.classList.remove("out"); layers[front].classList.add("out"); layers[front].setAttribute("aria-hidden", "true");
     front = 1 - front;
-    nameEl.innerHTML = `${name}<small>${place}</small>`;
+    label();
     new Image().src = src(at + 1); // the next one, ready
   };
   img.src = src(at);
+  // the live beach fades back to the still while the next one's built (a moment), then in again
+  if (live && !liveFailed) { liveAt = -1; canvas.classList.add("out"); live.show(BEACHES[at][0]); }
   schedule();
 }
-function schedule() { clearTimeout(timer); if (!still) timer = setTimeout(() => show(at + 1), 8000); }
+// the stills change on their own; a live beach is left to be watched
+function schedule() { clearTimeout(timer); if (!still && (!live || liveFailed)) timer = setTimeout(() => show(at + 1), 8000); }
 document.getElementById("next").onclick = () => show(at + 1);
 document.getElementById("prev").onclick = () => show(at - 1);
 addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(at + 1); if (e.key === "ArrowLeft") show(at - 1); });
-document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(timer) : schedule()));
+document.addEventListener("visibilitychange", () => { live?.visible(!document.hidden); document.hidden ? clearTimeout(timer) : schedule(); });
+live?.show(BEACHES[at][0]);
 new Image().src = src(1);
 schedule();
 </script>

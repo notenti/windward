@@ -2,7 +2,12 @@
 // Metal kernel's work (Windward.metal); this moves the living things and writes them into sparse sprite
 // layers the kernel lays over its passes, and fills the kernel's inputs.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// One sprite layer: premultiplied R, G, B, A bytes in memory the GPU reads directly, cleared each frame by
 /// remembering what was written.
@@ -256,6 +261,24 @@ extension Scene {
     func airShadow(_ x: Double, _ y: Double, _ alt: Double, spread: Int = 2, _ put: (Double, Double, Double) -> Void) {
         let sv = liveSV, sx = Num.round(x + sv.x * alt), sy = Num.round(y + sv.y * alt), a = Scene.airShade(alt)
         for dx in -(spread / 2)...((spread - 1) / 2) { put(sx + Double(dx), sy, a); if spread > 2 { put(sx + Double(dx), sy + 1, a) } }
+    }
+    /// how much smaller than itself the shadow of something alt high is: the sun isn't a point, so a small
+    /// thing's shadow blurs away from its edges, the more the higher it flies, leaving only its core on the ground
+    static func airScale(_ alt: Double) -> Double { max(0.3, 0.7 - alt / 40) }
+    /// The shadow of something flying, from its own pixels (`px`, around (x, y)): shrunk toward its middle and
+    /// paler than a blot under it, so a bird's shadow reads as a faint smudge rather than a dark copy as big as
+    /// the bird, which made it look enormous.
+    func airShape(_ px: [(Int, Int)], _ x: Double, _ y: Double, _ alt: Double, _ put: (Double, Double, Double) -> Void) {
+        let sv = liveSV, sx = Num.round(x + sv.x * alt), sy = Num.round(y + sv.y * alt)
+        let k = Scene.airScale(alt), a = Scene.airShade(alt) * 0.55
+        var seen: [Int] = []
+        seen.reserveCapacity(px.count)
+        for (dx, dy) in px {
+            let ox = Num.round(Double(dx) * k), oy = Num.round(Double(dy) * k), key = Int(oy) * 256 + Int(ox)
+            if seen.contains(key) { continue }
+            seen.append(key)
+            put(sx + ox, sy + oy, a)
+        }
     }
 
     func draw(_ t: Double, _ live: LiveInputs, _ gp: GPUFrame) {
@@ -1385,9 +1408,8 @@ extension Scene {
             // how high it flies: the soaring ones high, the rest skimming lower, each its own height
             var alt = bd.circle ? Scene.ALT.soar * (0.75 + 0.5 * Num.mod(bd.ph, 1)) : Scene.ALT.bird * (0.6 + 0.8 * Num.mod(bd.ph * 3.7, 1))
             if bd.kind == "albatross" || bd.kind == "shearwater" { alt = Scene.ALT.bird * 0.35 }   // skimming the water
-            let cx = Num.round(x), cy = Num.round(y), sx = Num.round(x + SVd.x * alt), sy = Num.round(y + SVd.y * alt)
-            let sa = Scene.airShade(alt)
-            for (dx, dy, _) in px { plot(sx + Double(dx), sy + Double(dy), SHADOW, sa) }
+            let cx = Num.round(x), cy = Num.round(y)
+            airShape(px.map { ($0.0, $0.1) }, cx, cy, alt) { plot($0, $1, SHADOW, $2) }
             let look = birdLook(bd.kind)
             for (dx, dy, part) in px { plot(cx + Double(dx), cy + Double(dy), look[part.rawValue]) }
         }

@@ -2,8 +2,9 @@
   "name": "windward",
   "private": true,
   "type": "module",
-  "description": "windward.day, the website (site/), deployed to Cloudflare with the cf CLI",
+  "description": "windward.day, the website (site/ and its live beach, built by web/build.sh), deployed to Cloudflare with the cf CLI",
   "scripts": {
+    "predeploy": "./web/build.sh",
     "deploy": "cf deploy ./site"
   },
   "devDependencies": {

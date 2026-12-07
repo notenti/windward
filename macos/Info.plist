@@ -8,12 +8,18 @@
 	<key>CFBundleExecutable</key><string>Windward</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>1.0.0</string>
-	<key>CFBundleVersion</key><string>2</string>
+	<key>CFBundleVersion</key><string>1.0.0</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>Windward</string>
+	<!-- Sparkle, the updater: the appcast every release publishes (see docs/DEVELOPING.md, Updates). It checks once a
+	     day, downloads a new version quietly and installs it when Windward quits, or at once from Check for Updates.
+	     SUPublicEDKey, the key updates must be signed with, is added by build.sh. -->
+	<key>SUFeedURL</key><string>https://github.com/notenti/windward/releases/latest/download/appcast.xml</string>
+	<key>SUEnableAutomaticChecks</key><true/>
+	<key>SUAutomaticallyUpdate</key><true/>
 </dict>
 </plist>
