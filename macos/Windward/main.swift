@@ -10,6 +10,7 @@ import Cocoa
 import QuartzCore
 import ServiceManagement
 import IOKit.ps
+import Sparkle
 
 // MARK: - Settings
 
@@ -377,9 +378,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pendingScreenCheck: DispatchWorkItem?
     private var onBattery = PowerSource.onBattery()
     private lazy var settingsWindow = SettingsWindowController(changed: { [weak self] in self?.applySettings() })
+    /// Sparkle, which checks the appcast every release publishes, once a day and from "Check for Updates…". It only
+    /// starts in a build that has the key updates are signed with (build.sh adds it), so a local or fork build never
+    /// tries to update itself. Started in applicationDidFinishLaunching.
+    private lazy var updates = SPUStandardUpdaterController(
+        startingUpdater: Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil,
+        updaterDelegate: nil, userDriverDelegate: self)
+    /// A new version found by a scheduled check that Sparkle couldn't install by itself and didn't show, because it
+    /// would have opened behind whatever you were doing: the menu offers it until you look at it (see Updates below).
+    private var waitingUpdate: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.forgetOldSettings()
+        _ = updates
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.delegate = self
@@ -544,6 +555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(label(showing?.place ?? "Building your beach…", bold: true))
         if let showing { menu.addItem(label(showing.conditions)) }
         if let note = runState().note { menu.addItem(label(note)) }
+        if let waitingUpdate { menu.addItem(updateItem("Update to Windward \(waitingUpdate)…", symbol: "arrow.down.circle.fill")) }
         menu.addItem(.separator())
 
         // the beach: one row, today's beach, which opens a pixel map of the islands to pick
@@ -583,9 +595,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let about = item("About Windward", #selector(showAbout(_:)), nil, false)
         about.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
         menu.addItem(about)
+        if waitingUpdate == nil { menu.addItem(updateItem("Check for Updates…", symbol: "arrow.down.circle")) }
         let quit = NSMenuItem(title: "Quit Windward", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
         menu.addItem(quit)
+    }
+
+    /// "Check for Updates…", or the update waiting for you: either way Sparkle's check, which shows what it finds.
+    private func updateItem(_ title: String, symbol: String) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        i.target = updates
+        i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        i.isEnabled = updates.updater.canCheckForUpdates
+        if !i.isEnabled, Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") == nil {
+            i.toolTip = "This copy of Windward was built without the key updates are signed with, so it doesn't update itself"
+        }
+        return i
     }
 
     /// A line of information at the top of the menu: not clickable, and in full-strength text. A disabled
@@ -816,6 +841,40 @@ enum LoginItem {
             alert.informativeText = "\(error.localizedDescription)\n\nYou can add Windward in System Settings › General › Login Items."
             alert.runModal()
         }
+    }
+}
+
+// MARK: - Updates
+
+/// Gentle reminders (https://sparkle-project.org/documentation/gentle-reminders). Most updates install themselves when
+/// Windward quits, but some need you (one that asks for an administrator's password, say). For those, Sparkle shows its
+/// alert at once only when it would be in front of you, just after launch or when the Mac has been idle, and then
+/// Windward comes forward with it. Otherwise the update waits at the top of the menu instead of opening behind your work.
+extension AppDelegate: SPUStandardUserDriverDelegate {
+    nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        immediateFocus
+    }
+
+    nonisolated func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        let version = update.displayVersionString
+        MainActor.assumeIsolated {
+            if handleShowingUpdate {
+                // a menu bar app isn't active, so bring it forward or the alert opens behind other windows
+                NSApp.activate(ignoringOtherApps: true)
+            } else {
+                waitingUpdate = version
+            }
+        }
+    }
+
+    nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        MainActor.assumeIsolated { waitingUpdate = nil }
+    }
+
+    nonisolated func standardUserDriverWillFinishUpdateSession() {
+        MainActor.assumeIsolated { waitingUpdate = nil }
     }
 }
 
