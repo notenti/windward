@@ -17,7 +17,7 @@ You get one universal app for Apple silicon and Intel Macs, signed ad hoc so it 
 
 ## Releasing
 
-Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI builds the app, stamps the version into it, and publishes a GitHub release with `Windward.zip` and the notes in `.github/release-notes.md`. The site's download button always points at the latest release.
+Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI builds the app, stamps the version into it, and publishes a GitHub release with `Windward.zip`, `appcast.xml` (for [updates](#updates)) and the notes in `.github/release-notes.md`. The site's download button always points at the latest release, and installed copies update themselves to it.
 
 Once the release is published, the same workflow deploys [windward.day](https://windward.day) from the same commit (the **Site** workflow), so the beach running live on the site is the engine of the app it offers. That needs two more repository secrets:
 
@@ -42,6 +42,36 @@ Releases are signed with a Developer ID and notarized by Apple, so they open wit
 | `APPSTORE_API_ISSUER_ID` | the Issuer ID shown above the keys |
 
 If the certificate or API key is renewed, replace the matching secrets; nothing else changes.
+
+### Updates
+
+Installed copies update themselves with [Sparkle](https://sparkle-project.org). Once a day each one reads `appcast.xml` from the latest GitHub release (`SUFeedURL` in `macos/Info.plist`), and when it lists a newer version, downloads that release's `Windward.zip` in the background and installs it when Windward quits. **Check for Updates…** in the menu checks at once and offers to install and relaunch.
+
+Some updates can't install by themselves (one that needs an administrator's password, say). Sparkle shows those right away only when its alert would be in front of you (just after launch, or when the Mac has been idle), and Windward comes forward with it. Otherwise the update waits at the top of the menu as **Update to Windward …**, rather than an alert opening behind your work: Sparkle's [gentle reminders](https://sparkle-project.org/documentation/gentle-reminders), in `main.swift` under Updates.
+
+An update is only installed if its EdDSA signature checks out against the public key built into the copy that's running, so updates have to be signed with the matching private key. The release job does that: after notarizing, it signs `Windward.zip` with Sparkle's `sign_update`, checks the signature against the key inside the app it's publishing, and publishes `appcast.xml` with the release. Nothing else writes an appcast, so pull request and branch builds are never offered to anyone.
+
+It needs one secret and one variable, set once, in **Settings › Secrets and variables › Actions**:
+
+| | Name | What it is |
+|---|---|---|
+| Secret | `SPARKLE_PRIVATE_KEY` | the EdDSA private key that signs updates, as `generate_keys -x` exports it (one line of base64) |
+| Variable | `SPARKLE_PUBLIC_KEY` | its public key, as `generate_keys` prints it: `build.sh` puts it in the app's `Info.plist` as `SUPublicEDKey` |
+
+To make the key pair, on your Mac:
+
+```sh
+"$(./macos/sparkle.sh)/bin/generate_keys"                    # makes the pair in your login keychain and prints the public key
+"$(./macos/sparkle.sh)/bin/generate_keys" -x sparkle-key.txt # exports the private key
+```
+
+Put the printed public key in the `SPARKLE_PUBLIC_KEY` variable (the **Variables** tab) and the contents of `sparkle-key.txt` in the `SPARKLE_PRIVATE_KEY` secret, then delete `sparkle-key.txt`. The private key stays in your keychain (`generate_keys -p` prints its public key again). Never commit it.
+
+Keep that key pair for good. Every copy out there only accepts updates signed with the key it was built with: if the private key is lost, or the pair is replaced, those copies can't update any more, and people have to download Windward again by hand.
+
+Without the variable, builds (yours, a fork's) run as usual but never check for updates, and **Check for Updates…** is greyed out. Without the secret, releases are still published, just without an appcast, so nobody is offered them. If the secret and the variable aren't from the same pair, the release job stops before publishing anything.
+
+Sparkle comes from `macos/sparkle.sh`, which downloads it at a pinned version and checks its SHA-256 (into `build/sparkle/`). To move to a newer Sparkle, change the version and checksum there. The app is built with Sparkle.framework in `Contents/Frameworks`, without its XPC services, which only sandboxed apps need, and it's signed inside out (Sparkle's helpers, the framework, then the app) with the same identity as the app.
 
 ## The beaches' map data
 
@@ -104,6 +134,7 @@ The engine files build for both: on WebAssembly they use FoundationEssentials (a
 | `macos/Windward/Engine/` | the engine: `Scene*.swift` builds a beach and moves what's in it, `Live.swift` runs its day, `Engine.swift` drives a display and the GPU, and `Windward.metal` draws the pixels |
 | `macos/Windward/Data/` | `coasts.json` (the coasts, times of day and weather) and `sites.json` (the real beaches' maps) |
 | `macos/build.sh`, `macos/Info.plist`, `macos/AppIcon.iconset` | the build |
+| `macos/sparkle.sh` | fetches Sparkle, the updater, at a pinned version |
 | `tools/icon/` | draws the app icon and `site/icon.png` from a frame of Lanikai (`tools/icon/run.sh`) |
 | `tools/beaches.json`, `tools/fetch_osm.py`, `tools/build_sites.py` | the real beaches' OpenStreetMap data (uv scripts) |
 | `bin/` | [Hermit](https://cashapp.github.io/hermit/): the repo's pinned tools (uv) |
