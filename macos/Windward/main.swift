@@ -10,6 +10,7 @@ import Cocoa
 import QuartzCore
 import ServiceManagement
 import IOKit.ps
+import Sparkle
 
 // MARK: - Settings
 
@@ -377,6 +378,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pendingScreenCheck: DispatchWorkItem?
     private var onBattery = PowerSource.onBattery()
     private lazy var settingsWindow = SettingsWindowController(changed: { [weak self] in self?.applySettings() })
+    /// Sparkle, which checks the appcast every release publishes, once a day and from "Check for Updates…". It only
+    /// starts in a build that has the key updates are signed with (build.sh adds it), so a local or fork build never
+    /// tries to update itself.
+    private let updates = SPUStandardUpdaterController(
+        startingUpdater: Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil,
+        updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.forgetOldSettings()
@@ -583,6 +590,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let about = item("About Windward", #selector(showAbout(_:)), nil, false)
         about.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
         menu.addItem(about)
+        let update = NSMenuItem(title: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        update.target = updates
+        update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+        update.isEnabled = updates.updater.canCheckForUpdates
+        if !update.isEnabled, Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") == nil {
+            update.toolTip = "This copy of Windward was built without the key updates are signed with, so it doesn't update itself"
+        }
+        menu.addItem(update)
         let quit = NSMenuItem(title: "Quit Windward", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
         menu.addItem(quit)
