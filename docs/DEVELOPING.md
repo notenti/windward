@@ -19,14 +19,14 @@ You get one universal app for Apple silicon and Intel Macs, signed ad hoc so it 
 
 Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI builds the app, stamps the version into it, and publishes a GitHub release with `Windward.zip`, `appcast.xml` (for [updates](#updates)) and the notes in `.github/release-notes.md`. The site's download button always points at the latest release, and installed copies update themselves to it.
 
-Once the release is published, the same workflow deploys [windward.day](https://windward.day) from the same commit (the **Site** workflow), so the beach running live on the site is the engine of the app it offers. That needs two more repository secrets:
+[windward.day](https://windward.day) deploys itself (the **Site** workflow) whenever anything it's made from changes on `main`: `site/`, `web/`, the engine and its data. So the beach running live there is `main`'s engine, which can be a little ahead of the latest release. Each release deploys it too, from the release's commit. That needs two more repository secrets:
 
 | Secret | What it is |
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | a Cloudflare API token (**My Profile › API Tokens**) with **Workers Scripts: Edit** on the account and **Workers Routes: Edit** on the windward.day zone |
 | `CLOUDFLARE_ACCOUNT_ID` | the account's ID (the Workers overview shows it) |
 
-To deploy the site between releases, run the **Site** workflow from the Actions tab, or `npm run deploy` here (it builds the live beach first, so it needs the WebAssembly toolchain below).
+To deploy it by hand, run the **Site** workflow from the Actions tab, or `npm run deploy` here (it builds the live beach first, so it needs the WebAssembly toolchain below).
 
 ### Signing and notarizing
 
@@ -143,5 +143,5 @@ The engine files build for both: on WebAssembly they use FoundationEssentials (a
 | `docs/` | the README's pictures (`windward.gif`, from `tools/snapshot/`) and this file |
 | `tools/islands.py` | draws the islands' coastlines for the beach map, from OpenStreetMap |
 | `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
-| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes. `site/live/` runs the beach live over them. Each release deploys it to Cloudflare (`.github/workflows/site.yml`, `cloudflare.config.ts`), as does `npm run deploy` |
+| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes. `site/live/` runs the beach live over them. Changes to it on `main`, and each release, deploy it to Cloudflare (`.github/workflows/site.yml`, `cloudflare.config.ts`), as does `npm run deploy` |
 | `web/` | the engine for the web: the WebAssembly package (`Package.swift`, `Sources/`), the WGSL kernels (`shaders/`), `build.sh`, and the checks against the app (`check.sh`, `check/`, `check-port.sh`) |
