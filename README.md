@@ -21,7 +21,7 @@ Windward turns your Mac's wallpaper into a living pixel-art beach, seen from abo
 
 1. [Download **Windward.zip**](https://github.com/notenti/windward/releases/latest/download/Windward.zip) and unzip it.
 2. Drag **Windward.app** into your **Applications** folder.
-3. Open it. The first time, macOS asks if you're sure you want to open an app from the internet: click **Open**.
+3. Open it.
 
 After a few seconds the beach fills your desktop and a note points at the waves icon in the menu bar. Turn on **Open Windward at login** there or in Settings to keep it running.
 
