@@ -21,7 +21,7 @@ Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI 
 
 ### Signing and notarizing
 
-Without any setup, releases are signed ad hoc and people have to approve Windward in **Privacy & Security** the first time they open it (the README explains how). With an Apple Developer Program membership, add these repository secrets (**Settings › Secrets and variables › Actions**) and CI signs releases with your Developer ID and notarizes them, so they open with no warning:
+Releases are signed with a Developer ID and notarized by Apple, so they open without Gatekeeper's warning. CI does it with these repository secrets (**Settings › Secrets and variables › Actions**); every build is signed, and the release job notarizes the one it publishes. Without the secrets, builds are signed ad hoc and nothing is notarized, so people would have to approve the app in **Privacy & Security** the first time they open it.
 
 | Secret | What it is |
 |---|---|
@@ -32,7 +32,7 @@ Without any setup, releases are signed ad hoc and people have to approve Windwar
 | `APPSTORE_API_KEY_ID` | that key's ID |
 | `APPSTORE_API_ISSUER_ID` | the Issuer ID shown above the keys |
 
-Once a notarized release is out, the Gatekeeper steps under **Install** in the README and in `.github/release-notes.md` can go.
+If the certificate or API key is renewed, replace the matching secrets; nothing else changes.
 
 ## The beaches' map data
 
