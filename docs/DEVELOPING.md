@@ -88,4 +88,4 @@ tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real
 | `docs/` | the README's pictures (`windward.gif`, from `tools/snapshot/`) and this file |
 | `tools/islands.py` | draws the islands' coastlines for the beach map, from OpenStreetMap |
 | `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
-| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are cut from `docs/hawaii.png`; `npm run deploy` (`cloudflare.config.ts`) puts it on Cloudflare |
+| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes; `npm run deploy` (`cloudflare.config.ts`) puts it on Cloudflare |
