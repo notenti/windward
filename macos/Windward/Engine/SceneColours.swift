@@ -1,6 +1,11 @@
 // The scene builder, continued: the colours of the water and the land, into `base`.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 extension Scene {
     static let FIELDS: [RGB] = [RGB(118, 160, 72), RGB(134, 172, 80), RGB(100, 142, 62), RGB(150, 176, 90), RGB(196, 184, 112), RGB(164, 140, 98)]

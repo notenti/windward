@@ -6,7 +6,12 @@
 // golden, sunset, blue hour again, night); the first one built does all the drawing, the others give their lit ground and shadows. Upcoming
 // ones are built on a background queue ahead of time, so changing light never stalls the animation.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum LiveMath {
     static func clamp(_ v: Double, _ a: Double, _ b: Double) -> Double { v < a ? a : v > b ? b : v }

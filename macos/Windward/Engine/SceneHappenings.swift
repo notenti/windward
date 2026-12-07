@@ -18,7 +18,12 @@
 // Each one finds its place when it starts (where there's room, and a way to it clear of everything else) and
 // keeps to it; the director never starts two whose ways would meet, nor two big ones at once.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 extension Happenings {
     static func allKinds() -> [Kind] {

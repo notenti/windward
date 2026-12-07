@@ -2,7 +2,12 @@
 // Metal kernel's work (Windward.metal); this moves the living things and writes them into sparse sprite
 // layers the kernel lays over its passes, and fills the kernel's inputs.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// One sprite layer: premultiplied R, G, B, A bytes in memory the GPU reads directly, cleared each frame by
 /// remembering what was written.

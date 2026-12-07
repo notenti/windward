@@ -171,3 +171,12 @@ jobs:
         run: |
           if [ -n "$VERSION" ]; then tag="v${VERSION#v}"; else tag="$GITHUB_REF_NAME"; fi
           gh release create "$tag" Windward.zip --target "$GITHUB_SHA" --title "Windward ${tag#v}" --notes-file .github/release-notes.md
+
+  # windward.day, from the same commit as the release just published: its live beach runs this engine
+  site:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: ./.github/workflows/site.yml
+    with:
+      deploy: true
+    secrets: inherit

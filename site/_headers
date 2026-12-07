@@ -4,3 +4,7 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /
   Cache-Control: public, max-age=0, must-revalidate
+# The live beach (web/build.sh) keeps the same names from release to release, so browsers check it each visit
+# and fetch it again only when it has changed
+/live/*
+  Cache-Control: public, max-age=0, must-revalidate

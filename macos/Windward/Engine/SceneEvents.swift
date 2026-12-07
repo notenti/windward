@@ -22,7 +22,12 @@
 // sand, the swimmers and the crabs; nobody steps into a road with a car coming, or across a footpath or a
 // beach walker's way with someone on it; and two happenings never set off along ways that meet.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// How someone in a happening looks.
 struct Beachgoer { var hair, skin, shirt: RGB }

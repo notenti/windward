@@ -19,6 +19,15 @@ You get one universal app for Apple silicon and Intel Macs, signed ad hoc so it 
 
 Push a tag like `v1.0.0` (or run the **macOS app** workflow with a version). CI builds the app, stamps the version into it, and publishes a GitHub release with `Windward.zip` and the notes in `.github/release-notes.md`. The site's download button always points at the latest release.
 
+Once the release is published, the same workflow deploys [windward.day](https://windward.day) from the same commit (the **Site** workflow), so the beach running live on the site is the engine of the app it offers. That needs two more repository secrets:
+
+| Secret | What it is |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | a Cloudflare API token (**My Profile › API Tokens**) with **Workers Scripts: Edit** on the account and **Workers Routes: Edit** on the windward.day zone |
+| `CLOUDFLARE_ACCOUNT_ID` | the account's ID (the Workers overview shows it) |
+
+To deploy the site between releases, run the **Site** workflow from the Actions tab, or `npm run deploy` here (it builds the live beach first, so it needs the WebAssembly toolchain below).
+
 ### Signing and notarizing
 
 Releases are signed with a Developer ID and notarized by Apple, so they open without Gatekeeper's warning. CI does it with these repository secrets (**Settings › Secrets and variables › Actions**); every build is signed, and the release job notarizes the one it publishes. Without the secrets, builds are signed ad hoc and nothing is notarized, so people would have to approve the app in **Privacy & Security** the first time they open it.
@@ -72,6 +81,21 @@ tools/physics/run.sh --coasts waikiki,napili --seeds 1-8 --size 432x280
 tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real morning: the beach filling up
 ```
 
+## The live beach on the site
+
+windward.day runs the app's own engine. `web/` compiles `macos/Windward/Engine/*.swift` (all but `Engine.swift`, the Metal host) to WebAssembly, and `web/shaders/` has `Windward.metal`'s two kernels in WGSL, for WebGPU. The page shows its still at once, then fades into today's beach running live at the visitor's time of day, in a Web Worker (`site/live/`). Where it can't run (no WebGPU, a phone, reduced motion, Save-Data) the stills stay as they were.
+
+It needs the swift.org toolchain and its Swift SDK for WebAssembly, of exactly the same version ([swift.org's guide](https://www.swift.org/documentation/articles/wasm-getting-started.html)). Xcode's Swift can't build for it. Then:
+
+```sh
+web/build.sh       # the engine, shaders and data into site/live/ (not committed; npm run deploy runs it first)
+web/check.sh       # the web build against the app, pixel for pixel, in a browser with WebGPU
+```
+
+The engine files build for both: on WebAssembly they use FoundationEssentials (all of Foundation would bring ICU, most of the download), and `web/Sources/WindwardWeb/` fills in the rest (`Web.swift` stands in for `Engine.swift`). Keep new engine code to what FoundationEssentials has, or CI's web build fails.
+
+**Changing `Windward.metal`?** Make the same change to `web/shaders/`, run `web/check.sh`, then put `Windward.metal`'s new sha256 at the top of `web/shaders/windward.wgsl`. CI (`web/check-port.sh`) fails while the WGSL names an older one, so the site can't drift from the app. The check allows a level or two on things that move (the C library's `sin` and `exp` round a last bit differently from macOS's), and nothing more.
+
 ## Repository
 
 | | |
@@ -88,4 +112,5 @@ tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real
 | `docs/` | the README's pictures (`windward.gif`, from `tools/snapshot/`) and this file |
 | `tools/islands.py` | draws the islands' coastlines for the beach map, from OpenStreetMap |
 | `tools/og/` | draws `site/og.png`, the card a shared link to the site shows (`tools/og/render.sh`) |
-| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes; `npm run deploy` (`cloudflare.config.ts`) puts it on Cloudflare |
+| `site/` | [windward.day](https://windward.day): the download page. Its beach pictures (`site/beaches/`) are 480×300 stills from `tools/snapshot` (half past noon, clear, seed 1), rendered again when a beach's look changes. `site/live/` runs the beach live over them. Each release deploys it to Cloudflare (`.github/workflows/site.yml`, `cloudflare.config.ts`), as does `npm run deploy` |
+| `web/` | the engine for the web: the WebAssembly package (`Package.swift`, `Sources/`), the WGSL kernels (`shaders/`), `build.sh`, and the checks against the app (`check.sh`, `check/`, `check-port.sh`) |

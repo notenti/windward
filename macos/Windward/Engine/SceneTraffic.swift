@@ -7,7 +7,12 @@
 // and only goes in when there's room to come out the other side, so nobody ever stops inside one and the
 // queues never lock up. Behind someone slower or waiting, they keep their distance.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 final class Traffic {
     struct Loop {

@@ -21,7 +21,12 @@
 // Everything that stays about one place claims its patch (the land's occupancy, the sand's or the rock's
 // space grid) so nothing else is put there and nobody walks through it.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 struct Beast {
     var kind: String

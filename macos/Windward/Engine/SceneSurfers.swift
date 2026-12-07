@@ -4,7 +4,12 @@
 // art pixel near it asks which part it falls in, so a board reads the same at any heading. Colours are the
 // caller's: this only says which part each pixel is.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 enum SurferPart: Int { case board, nose, suit, skin, hair, leg }
 enum SurferPose: Int { case ride, sit, paddle }

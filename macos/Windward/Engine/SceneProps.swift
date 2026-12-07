@@ -1,6 +1,11 @@
 // The scene builder, continued: everything on the sand and the lawns.
 
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 extension Scene {
     func buildProps() {
