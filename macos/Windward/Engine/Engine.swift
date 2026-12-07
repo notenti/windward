@@ -205,7 +205,7 @@ final class Engine: @unchecked Sendable {
         if keys[3] != sceneKey {
             let g = info.scene.gpuStatic(), d = sh.device
             upload(g.T, to: 2, device: d); upload(g.dn, to: 3, device: d); upload(g.flags, to: 4, device: d); upload(g.shore, to: 6, device: d)
-            upload(g.breakN, to: 7, device: d); upload(g.cox, to: 8, device: d); upload(g.coy, to: 9, device: d); upload(g.cph, to: 10, device: d)
+            upload(g.swellShore, to: 7, device: d); upload(g.cox, to: 8, device: d); upload(g.coy, to: 9, device: d); upload(g.cph, to: 10, device: d)
             upload(g.over, to: 11, device: d); upload(g.canopy, to: 12, device: d)
             upload(info.scene.cloudTex?.a ?? [], to: 13, device: d); upload(info.scene.fogTex?.a ?? [], to: 14, device: d)
             upload(g.palmStart, to: 22, device: d); upload(g.palmList, to: 23, device: d); upload(g.palmInfo, to: 24, device: d); upload(g.palmAtlas, to: 25, device: d)

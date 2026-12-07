@@ -69,6 +69,23 @@ struct LiveInputs {
     var wshade: [UInt8] = []
 }
 
+/// The shape of each wave, as Windward.metal draws it (vn1, swellOff), for what has to keep to a crest: the surfers.
+enum Swell {
+    static func vn1(_ x: Double, _ row: Int, _ s: Int) -> Double {
+        let xi = x.rounded(.down), f = x - xi, k = f * f * (3 - 2 * f)
+        let a = Noise.hash2i(Int32(truncatingIfNeeded: Int(xi)), Int32(truncatingIfNeeded: row), Int32(truncatingIfNeeded: s))
+        let b = Noise.hash2i(Int32(truncatingIfNeeded: Int(xi) + 1), Int32(truncatingIfNeeded: row), Int32(truncatingIfNeeded: s))
+        return a + (b - a) * k
+    }
+    /// how far the crest of wave `set` sits off the even spacing at column x
+    static func off(_ x: Double, _ set: Int, _ sd: Int, _ P: Double, _ surfAmp: Double) -> Double {
+        let lim = (P - (2.4 + surfAmp * 1.2) * 1.3) * 0.5 - 0.5
+        let shift = (Noise.hash2i(Int32(truncatingIfNeeded: set), 11, Int32(truncatingIfNeeded: sd + 63)) - 0.5) * 0.24 * P
+        let bow = (vn1(x / 12, set, sd + 64) - 0.5) * 2.4 + (vn1(x / 45, set, sd + 65) - 0.5) * 2.4 + (vn1(x / 3, set, sd + 69) - 0.5) * 1.6
+        return Colour.clamp(shift + bow, -lim, lim)
+    }
+}
+
 /// The shader inputs, by name; Windward.metal gets a #define for each, so they're named in one place only.
 enum GU: Int, CaseIterable {
     case W, H, sd, bio, surfZone, waveP, surfAmp, waveOff, waveSet, s09, s21, s26, tf2, sparkT, gcx, gcy, gdx, gdy, gia, gic,
@@ -563,14 +580,23 @@ extension Scene {
             if sf.ride {
                 let x = wrapX(sf.x0 + sf.speed * (t + sf.ph))
                 let xi = Int(Colour.clamp(Num.round(x), 0, Wd - 1))
-                let pos0 = t * waveV + Double(breakN[xi]) * 6
-                var dc = Num.modP(-pos0, waveP)
-                while dc < surfZone * 0.45 { dc += waveP }
+                // the first crest past the middle of the surf: wave n's crest is n periods in, less how far the
+                // swell has come and how far this wave sits off the even spacing (Swell.off)
+                let wv = t * waveV, sdI = Int(sd)
+                var n = Int(((wv + surfZone * 0.45) / waveP).rounded(.down)) - 1, dc = -Double.infinity
+                while true {
+                    dc = Double(n) * waveP - wv - Swell.off(Double(xi), n, sdI, waveP, surfAmp)
+                    if dc >= surfZone * 0.45 { break }
+                    n += 1
+                }
                 // only riding where the wave runs clear (not into a pier or the rocks), and short of the line-up
                 if dc > surfZone - 7 || !rideOK[xi] { continue }
+                // from the swell's distance back to rows off the shore (the shader's blend toward the smoothed shore)
+                let sh = Double(shore[xi]), dS = Double(swellShore[xi]) - sh, half = surfZone * 0.5
+                let dvert = dc - dS >= half ? dc - dS : dc / (1 + dS / half)
                 // carving up and down the face as they go: the board swings toward the beach and back up
                 let dir = sgn(sf.speed), phi = t * 0.8 + sf.x0 * 0.37, h = (dir > 0 ? 0 : Double.pi) + dir * 0.28 * sin(phi)
-                let y = Double(shore[xi]) - dc + 0.5 - cos(phi) * 1.1
+                let y = sh - dvert + 0.5 - cos(phi) * 1.1
                 drawSurfer(sf, x, y, h, .ride, Int((t * 2.5 + sf.x0).rounded(.down)), -dir)
                 // whitewater off the tail, and a fan of spray thrown out of each hard turn
                 let fx = cos(h), fy = sin(h), L = (sf.long ? SurferBoard.long : .short).len / 2, tx = x - fx * L, ty = y - fy * L
