@@ -2,6 +2,7 @@
   { "id": "waikiki",     "name": "Waikīkī Beach",        "island": "Oʻahu", "lat": 21.2766, "lon": -157.8270, "radius": 650 },
   { "id": "hanauma",     "name": "Hanauma Bay",          "island": "Oʻahu", "lat": 21.2690, "lon": -157.6938, "radius": 650, "frame": 800 },
   { "id": "lanikai",     "name": "Lanikai Beach",        "island": "Oʻahu", "lat": 21.3931, "lon": -157.7154, "radius": 600 },
+  { "id": "kailua",      "name": "Kailua Beach",         "island": "Oʻahu", "lat": 21.3970, "lon": -157.7248, "radius": 650, "center": "given" },
   { "id": "makapuu",     "name": "Makapuʻu Beach",       "island": "Oʻahu", "lat": 21.3107, "lon": -157.6603, "radius": 600 },
   { "id": "waimea",      "name": "Waimea Bay",           "island": "Oʻahu", "lat": 21.6413, "lon": -158.0656, "radius": 600 },
   { "id": "pipeline",    "name": "ʻEhukai · Pipeline",   "island": "Oʻahu", "lat": 21.6647, "lon": -158.0527, "radius": 600 },

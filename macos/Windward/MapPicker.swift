@@ -11,7 +11,7 @@ import Cocoa
 let MAP_PLACES: [String: (isle: String, lat: Double, lon: Double)] = [
     "mokuleia": ("oahu", 21.5801, -158.1523), "waimea": ("oahu", 21.6413, -158.0656),
     "laniakea": ("oahu", 21.6190, -158.0855), "pipeline": ("oahu", 21.6647, -158.0527),
-    "lanikai": ("oahu", 21.3931, -157.7154), "makapuu": ("oahu", 21.3107, -157.6603),
+    "lanikai": ("oahu", 21.3931, -157.7154), "kailua": ("oahu", 21.3973, -157.7260), "makapuu": ("oahu", 21.3107, -157.6603),
     "hanauma": ("oahu", 21.2690, -157.6938), "waikiki": ("oahu", 21.2766, -157.8270),
     "napili": ("maui", 20.9948, -156.6670), "kaanapali": ("maui", 20.9265, -156.6955),
     "makena": ("maui", 20.6318, -156.4458), "hookipa": ("maui", 20.9335, -156.3567),
