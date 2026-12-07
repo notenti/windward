@@ -104,7 +104,7 @@ extension Happenings {
         o.begin()
         outings.append(o)
         Happenings.trace?(String(format: "%6.1f %@ ", now.t, o.kind) + o.describe)
-        nextBathTry = now.t + range(1, 4) * (Happenings.reelMode ? 0.3 : 1)
+        nextBathTry = now.t + range(1, 4)
     }
 
     /// The water round everyone in the sea just now but bather b: where they bob about, which nobody swims
