@@ -1,10 +1,15 @@
 name: Site
 
 # windward.day: site/ plus the live beach (the app's engine as WebAssembly, web/build.sh), put on Cloudflare.
-# It's deployed by each release (the macOS app workflow calls this once the release is published), so the site
-# always runs the engine of the app it offers; or by hand from the Actions tab. Pull requests that touch the
-# engine, its WebGPU port or the site build it, without deploying.
+# It's deployed whenever what it's made from changes on main (the paths below), by each release (the macOS app
+# workflow calls this once the release is published), and by hand from the Actions tab. Pull requests that touch
+# any of it build it, without deploying.
+#
+# So the live beach runs main's engine, which can be ahead of the latest release for a while.
 on:
+  push:
+    branches: [main]
+    paths: ["macos/Windward/Engine/**", "macos/Windward/Data/**", "web/**", "site/**", "package*.json", "cloudflare.config.ts", ".github/workflows/site.yml"]
   pull_request:
     paths: ["macos/Windward/Engine/**", "macos/Windward/Data/**", "web/**", "site/**", "package*.json", "cloudflare.config.ts", ".github/workflows/site.yml"]
   workflow_call:
@@ -60,7 +65,8 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && inputs.deploy
+    # a push to main always deploys; a release or a run by hand when asked to
+    if: github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.deploy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
