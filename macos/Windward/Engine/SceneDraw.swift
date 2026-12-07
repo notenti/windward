@@ -169,11 +169,70 @@ extension Scene {
         let x = wrapX(walkers[i].x0 + walkers[i].vx * t)
         return x >= -8 && x <= Double(W) + 8
     }
+    /// Where a rider is in their go on a wave and back: the middle of their board (x, and d rows off the swell's
+    /// shore), the way it points, the pose, how much they follow the real crest and carve (0..1), and the wave
+    /// they last took off on (the scene's own wave number, for its offsets: see Swell.off).
+    struct RiderState { var x, d, h: Double; var pose: SurferPose; var crest: Double; var wave: Int }
+    /// how long a rider takes to kick out over the back of their wave, and to turn round and go for the next
+    static let RIDE_KICK = 1.4, RIDE_TURN = 1.3
+
+    /// Each rider takes off where the wave starts to break (top rows off the shore), rides it in to the middle of
+    /// the surf (lo), kicks out over the back, sits up and drifts back out to the take-off spot, and turns round
+    /// in time for a wave a few behind. It's all a function of the time, each rider on waves of their own (spaced so
+    /// they keep their distance along the break: see the riders in SceneMoving), and they only go sideways while
+    /// they're riding.
+    /// The timing of every rider's goes: the swell's spacing P and speed V, the rows off the shore they take off at
+    /// (top) and kick out at (lo), how long the ride lasts (R), every how many waves they go (K, so C seconds
+    /// apart), and how many seconds' worth of riding speed each go takes them sideways (perGo).
+    var rideTiming: (P: Double, V: Double, top: Double, lo: Double, R: Double, K: Int, C: Double, perGo: Double) {
+        let a = (B["surf"].num ?? 0) * (WX["surf"].num ?? 1)
+        let P = (11 + a * 3) * FQ, V = (4.5 + a * 1.5) * FQ, top = surfZone - 7, lo = surfZone * 0.45
+        let kick = Scene.RIDE_KICK, turn = Scene.RIDE_TURN
+        let R = max(0.5, (top - lo) / V), K = Int(((R + kick + turn + 3.5) / (P / V)).rounded(.up))
+        // sideways only while riding: easing off through the kick-out and picking up through the turn
+        return (P, V, top, lo, R, K, Double(K) * P / V, R + kick / 2 + turn / 2)
+    }
+
+    func rider(_ i: Int, _ t: Double) -> RiderState {
+        let sf = surfers[i], (P, V, top, lo, R, K, C, perGo) = rideTiming
+        let kick = Scene.RIDE_KICK, turn = Scene.RIDE_TURN
+        // the last wave they went for: every Kth, the last of those to have reached the take-off spot (a rider
+        // `go` waves on goes that many waves sooner, so they're that far further along their own go)
+        let n0 = Int(((t * V + top) / P).rounded(.down)), m = n0 - (((n0 + sf.go) % K) + K) % K
+        let tau = t - (Double(m) * P - top) / V
+        var gone = 0.0, d = top, h = 0.0, pose = SurferPose.sit, crest = 0.0
+        let dir = sgn(sf.speed), base = dir > 0 ? 0 : Double.pi, sea = -Double.pi / 2
+        let bob = 0.12 * sin(t * 0.7 + sf.x0)
+        if tau < R {
+            gone = tau; d = top - tau * V; pose = .ride; h = base
+            crest = LiveMath.smooth(0, 0.5, tau)
+        } else if tau < R + kick {
+            // up the face and over the back as the wave goes on in without them, then down to sit
+            let k = (tau - R) / kick
+            gone = R + kick * (k - k * k / 2)
+            d = lo + 3 * LiveMath.smooth(0.15, 1, k)
+            h = base - dir * Double.pi / 2 * LiveMath.smooth(0, 0.9, k) + bob * LiveMath.smooth(0.7, 1, k)
+            pose = k < 0.75 ? .ride : .sit
+            crest = 1 - LiveMath.smooth(0, 0.6, k)
+        } else if tau < C - turn {
+            // sitting up facing the sea, carried gently back out to where the waves start to break
+            let r = (tau - R - kick) / (C - turn - R - kick)
+            gone = R + kick / 2; d = lo + 3 + (top - lo - 3) * LiveMath.smooth(0, 1, r); h = sea + bob
+        } else {
+            // turning round to face the way the wave will take them, and getting going as it comes
+            let c = (tau - (C - turn)) / turn
+            gone = R + kick / 2 + turn * c * c / 2; d = top
+            h = sea + dir * Double.pi / 2 * LiveMath.smooth(0, 1, c) + bob * (1 - LiveMath.smooth(0.6, 1, c))
+        }
+        let goes = Double((m + sf.go) / K)
+        return RiderState(x: wrapX(sf.x0 + sf.speed * (goes * perGo + gone + sf.ph)), d: d, h: h, pose: pose, crest: crest, wave: m)
+    }
+
     /// Surfers riding the waves only come or go while they're off the edge of the scene.
     func latchRiders(_ t: Double, _ want: Double) {
         if riderOn.count != surfers.count { riderOn = surfers.map { !($0.vis > want) }; return }
         for (i, sf) in surfers.enumerated() where sf.ride {
-            let x = wrapX(sf.x0 + sf.speed * (t + sf.ph)), w = !(sf.vis > want)
+            let x = rider(i, t).x, w = !(sf.vis > want)
             if w != riderOn[i] && (x < -6 || x > Double(W) + 6) { riderOn[i] = w }
         }
     }
@@ -578,34 +637,31 @@ extension Scene {
         for (fi, sf) in surfers.enumerated() where sf.ride ? riderOn[fi] : inSea(.surfer, fi, sf.vis) {
             own("surfer")
             if sf.ride {
-                let x = wrapX(sf.x0 + sf.speed * (t + sf.ph))
+                let rs = rider(fi, t), x = rs.x
                 let xi = Int(Colour.clamp(Num.round(x), 0, Wd - 1))
-                // the first crest past the middle of the surf: wave n's crest is n periods in, less how far the
-                // swell has come and how far this wave sits off the even spacing (Swell.off)
-                let wv = t * waveV, sdI = Int(sd)
-                var n = Int(((wv + surfZone * 0.45) / waveP).rounded(.down)) - 1, dc = -Double.infinity
-                while true {
-                    dc = Double(n) * waveP - wv - Swell.off(Double(xi), n, sdI, waveP, surfAmp)
-                    if dc >= surfZone * 0.45 { break }
-                    n += 1
-                }
-                // only riding where the wave runs clear (not into a pier or the rocks), and short of the line-up
-                if dc > surfZone - 7 || !rideOK[xi] { continue }
+                // only where the wave runs clear (not into a pier or the rocks)
+                if !rideOK[xi] { continue }
+                // on the wave they hold to its real crest, which sits off the even spacing (Swell.off)
+                let dc = rs.d - rs.crest * Swell.off(Double(xi), rs.wave, Int(sd), waveP, surfAmp)
                 // from the swell's distance back to rows off the shore (the shader's blend toward the smoothed shore)
                 let sh = Double(shore[xi]), dS = Double(swellShore[xi]) - sh, half = surfZone * 0.5
                 let dvert = dc - dS >= half ? dc - dS : dc / (1 + dS / half)
                 // carving up and down the face as they go: the board swings toward the beach and back up
-                let dir = sgn(sf.speed), phi = t * 0.8 + sf.x0 * 0.37, h = (dir > 0 ? 0 : Double.pi) + dir * 0.28 * sin(phi)
-                let y = sh - dvert + 0.5 - cos(phi) * 1.1
+                let dir = sgn(sf.speed), phi = t * 0.8 + sf.x0 * 0.37, h = rs.h + rs.crest * dir * 0.28 * sin(phi)
+                let y = sh - dvert + 0.5 - rs.crest * cos(phi) * 1.1
+                if rs.pose != .ride {
+                    drawSurfer(sf, x, y, h, .sit, Int((t * 0.8 + sf.x0).rounded(.down)), 1)
+                    continue
+                }
                 drawSurfer(sf, x, y, h, .ride, Int((t * 2.5 + sf.x0).rounded(.down)), -dir)
                 // whitewater off the tail, and a fan of spray thrown out of each hard turn
                 let fx = cos(h), fy = sin(h), L = (sf.long ? SurferBoard.long : .short).len / 2, tx = x - fx * L, ty = y - fy * L
-                let tf = (t * 10).rounded(.down)
+                let tf = (t * 10).rounded(.down), wash = 0.4 + 0.6 * rs.crest
                 for k in 1..<7 {
                     let j = (Noise.hash2(Double(k), tf, 2) - 0.5) * (0.6 + Double(k) * 0.35)
-                    plotF(tx - fx * Double(k) - fy * j, ty - fy * Double(k) + fx * j, foam, 0.95 - Double(k) * 0.1)
+                    plotF(tx - fx * Double(k) - fy * j, ty - fy * Double(k) + fx * j, foam, (0.95 - Double(k) * 0.1) * wash)
                 }
-                if abs(cos(phi)) > 0.75 {
+                if rs.crest > 0.5 && abs(cos(phi)) > 0.75 {
                     let side = -dir * sgn(cos(phi))
                     for k in 0..<5 {
                         let r = 1.2 + Noise.hash2(Double(k), tf, 4) * 2.5, back = Noise.hash2(tf, Double(k), 5) * 2
