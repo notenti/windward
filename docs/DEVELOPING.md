@@ -113,7 +113,7 @@ tools/physics/run.sh --coasts waikiki --hours 7-12 --step 0.5           # a real
 
 ## The live beach on the site
 
-windward.day runs the app's own engine. `web/` compiles `macos/Windward/Engine/*.swift` (all but `Engine.swift`, the Metal host) to WebAssembly, and `web/shaders/` has `Windward.metal`'s two kernels in WGSL, for WebGPU. The page shows today's beach as soon as the Web Worker (`site/live/`) renders it at the visitor's time of day. Stills are used when live rendering is unavailable, such as with no WebGPU, a phone, reduced motion, or Save-Data.
+windward.day runs the app's own engine. `web/` compiles `macos/Windward/Engine/*.swift` (all but `Engine.swift`, the Metal host) to WebAssembly, and `web/shaders/` has `Windward.metal`'s two kernels in WGSL, for WebGPU. The page starts with animated pixel water that gives way to today's beach when the Web Worker (`site/live/`) renders it at the visitor's time of day. Stills are used when live rendering is unavailable, such as with no WebGPU, a phone, reduced motion, or Save-Data. With reduced motion the still appears directly.
 
 It needs the swift.org toolchain and its Swift SDK for WebAssembly, of exactly the same version ([swift.org's guide](https://www.swift.org/documentation/articles/wasm-getting-started.html)). Xcode's Swift can't build for it. Then:
 
