@@ -4,7 +4,7 @@ Windward turns your Mac's wallpaper into a living pixel-art beach, seen from abo
 
 ### What's in it
 
-* **Thirteen real beaches** on Oʻahu and Maui, laid out from OpenStreetMap: Waikīkī, Hanauma Bay, Lanikai, Makapuʻu, Waimea Bay, Pipeline, Laniākea, Mokulēʻia, Kāʻanapali, Nāpili, Mākena, Hoʻokipa and Waiʻānapanapa. The people, boats, weather and happenings are generated fresh every day.
+* **Fourteen real beaches** on Oʻahu and Maui, laid out from OpenStreetMap: Waikīkī, Hanauma Bay, Lanikai, Kailua, Makapuʻu, Waimea Bay, Pipeline, Laniākea, Mokulēʻia, Kāʻanapali, Nāpili, Mākena, Hoʻokipa and Waiʻānapanapa. The people, boats, weather and happenings are generated fresh every day.
 * **A real day:** sunrise and sunset match the beach's location and the season, shadows move with the sun, and nights follow the real moon.
 * **Daily weather** that suits the beach: morning fog, afternoon clouds, passing showers, a storm, overcast or clear.
 * **Little moments and events:** stolen flip-flops, basking turtles, lifeguard rescues, and fireworks on Friday and Saturday nights.

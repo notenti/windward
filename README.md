@@ -10,7 +10,7 @@ Windward turns your Mac's wallpaper into a living pixel-art beach, seen from abo
 
 ## What to expect
 
-* **Thirteen real beaches** on Oʻahu and Maui, laid out from OpenStreetMap. The people, boats, weather and happenings are generated fresh every day, so no two days look the same. By default you get a new beach every morning.
+* **Fourteen real beaches** on Oʻahu and Maui, laid out from OpenStreetMap. The people, boats, weather and happenings are generated fresh every day, so no two days look the same. By default you get a new beach every morning.
 * **A real day.** Sunrise and sunset match the beach's location and the season. Shadows move with the sun, and nights follow the real moon.
 * **Daily weather** that suits the beach: morning fog, afternoon clouds, passing showers, a storm, overcast or clear.
 * **Little moments.** A wave steals someone's flip-flops, a turtle hauls out to bask, a lifeguard paddles out. On Friday and Saturday nights there are fireworks.

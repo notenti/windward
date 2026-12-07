@@ -70,7 +70,7 @@ struct WeatherPlan {
 
 enum Daylight {
     /// latitude of each coast, so daylight follows the real season there
-    static let LAT: [String: Double] = ["waikiki": 21.3, "hanauma": 21.3, "lanikai": 21.4, "makapuu": 21.3,
+    static let LAT: [String: Double] = ["waikiki": 21.3, "hanauma": 21.3, "lanikai": 21.4, "kailua": 21.4, "makapuu": 21.3,
         "waimea": 21.6, "pipeline": 21.7, "laniakea": 21.6, "mokuleia": 21.6, "kaanapali": 20.9, "napili": 21.0, "makena": 20.6,
         "hookipa": 20.9, "waianapanapa": 20.8]
 

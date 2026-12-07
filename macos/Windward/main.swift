@@ -19,6 +19,7 @@ let COASTS: [(id: String, name: String, place: String)] = [
     ("waikiki", "Waikīkī Beach", "Honolulu · Oʻahu"),
     ("hanauma", "Hanauma Bay", "Southeast Oʻahu"),
     ("lanikai", "Lanikai Beach", "Windward Oʻahu"),
+    ("kailua", "Kailua Beach", "Windward Oʻahu"),
     ("makapuu", "Makapuʻu Beach", "East Oʻahu"),
     ("waimea", "Waimea Bay", "North Shore · Oʻahu"),
     ("pipeline", "ʻEhukai · Pipeline", "North Shore · Oʻahu"),
