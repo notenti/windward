@@ -38,6 +38,8 @@ If the certificate or API key is renewed, replace the matching secrets; nothing 
 
 Installed copies update themselves with [Sparkle](https://sparkle-project.org). Once a day each one reads `appcast.xml` from the latest GitHub release (`SUFeedURL` in `macos/Info.plist`), and when it lists a newer version, downloads that release's `Windward.zip` in the background and installs it when Windward quits. **Check for Updates…** in the menu checks at once and offers to install and relaunch.
 
+Some updates can't install by themselves (one that needs an administrator's password, say). Sparkle shows those right away only when its alert would be in front of you (just after launch, or when the Mac has been idle), and Windward comes forward with it. Otherwise the update waits at the top of the menu as **Update to Windward …**, rather than an alert opening behind your work: Sparkle's [gentle reminders](https://sparkle-project.org/documentation/gentle-reminders), in `main.swift` under Updates.
+
 An update is only installed if its EdDSA signature checks out against the public key built into the copy that's running, so updates have to be signed with the matching private key. The release job does that: after notarizing, it signs `Windward.zip` with Sparkle's `sign_update`, checks the signature against the key inside the app it's publishing, and publishes `appcast.xml` with the release. Nothing else writes an appcast, so pull request and branch builds are never offered to anyone.
 
 It needs one secret and one variable, set once, in **Settings › Secrets and variables › Actions**:
