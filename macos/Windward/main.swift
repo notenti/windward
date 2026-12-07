@@ -33,20 +33,17 @@ let WEATHERS: [(id: String, name: String)] = [
     ("auto", "Suits the beach"), ("clear", "Clear"), ("clouds", "Afternoon clouds"), ("marine", "Morning fog"),
     ("overcast", "Overcast"), ("showers", "Passing showers"), ("storm", "Afternoon storm"),
 ]
-let PIXEL_SIZES: [(scale: Int, name: String)] = [(6, "Chunky"), (4, "Standard"), (3, "Fine")]
+/// Screen pixels to one art pixel, across and down.
+let PIXEL_SCALE = 4
 let FRAME_RATES: [(fps: Int, name: String)] = [(4, "Low"), (6, "Medium"), (10, "Standard"), (15, "High")]
 let BATTERY_MODES: [(id: String, name: String)] = [
     ("full", "Keep running"), ("slow", "Slow down"), ("pause", "Pause"),
 ]
 
-/// Watching a day's happenings go by quickly. It isn't saved: it plays once and stops.
-enum Preview { case none, highlights }
-
 struct Settings {
     private static let d = UserDefaults.standard
     static var coast: String { get { d.string(forKey: "coast") ?? "auto" } set { d.set(newValue, forKey: "coast") } }
     static var weather: String { get { d.string(forKey: "weather") ?? "auto" } set { d.set(newValue, forKey: "weather") } }
-    static var scale: Int { get { d.object(forKey: "scale") as? Int ?? 4 } set { d.set(newValue, forKey: "scale") } }
     static var fps: Int { get { d.object(forKey: "fps") as? Int ?? 10 } set { d.set(newValue, forKey: "fps") } }
     /// what to do on battery power: "slow", "pause" or "full"
     static var battery: String { get { d.string(forKey: "battery") ?? "full" } set { d.set(newValue, forKey: "battery") } }
@@ -54,18 +51,18 @@ struct Settings {
     /// whether the first-launch welcome has been shown
     static var welcomed: Bool { get { d.bool(forKey: "welcomed") } set { d.set(newValue, forKey: "welcomed") } }
     /// Older versions saved the previews as settings, so they came back after a restart, and could hold a
-    /// beach's contents fixed or shuffled. Every beach now takes the day's seed, so those keys go.
+    /// beach's contents fixed or shuffled, or a pixel size. Every beach now takes the day's seed at one size, so those keys go.
     static func forgetOldSettings() {
-        for k in ["fastForward", "reel", "seed", "previousCoast", "previousSeed"] { d.removeObject(forKey: k) }
+        for k in ["fastForward", "reel", "seed", "previousCoast", "previousSeed", "scale"] { d.removeObject(forKey: k) }
     }
     /// hidden, for looking at one time of day: `defaults write app.windward.wallpaper hour -float 17.2` holds
     /// the light at that hour (relaunch to apply); `defaults delete app.windward.wallpaper hour` goes back to the clock
     static var hour: Double? { (d.object(forKey: "hour") as? NSNumber)?.doubleValue }
 
     /// What the engine needs to know (see Engine.set). The size comes from each display.
-    static func engineSettings(preview: Preview) -> [String: Any] {
+    static func engineSettings() -> [String: Any] {
         // every beach is laid out afresh each day, the same all day whichever beach you visit
-        ["coast": coast, "seed": "daily", "weather": weather, "reel": preview == .highlights,
+        ["coast": coast, "seed": "daily", "weather": weather,
          "hour": hour.map { NSNumber(value: $0) } ?? NSNull()]
     }
 }
@@ -114,8 +111,7 @@ final class Display: @unchecked Sendable {
                 return (d.texture, d)
             })
         guard let f else { return }
-        if let t = told, t.w == f.width, t.h == f.height, t.hud == f.hud, t.place == f.place, t.conditions == f.conditions,
-           !f.reelLooped { return }
+        if let t = told, t.w == f.width, t.h == f.height, t.hud == f.hud, t.place == f.place, t.conditions == f.conditions { return }
         told = (f.width, f.height, f.hud, f.place, f.conditions)
         deliver(f)
     }
@@ -207,8 +203,6 @@ final class WallpaperWindow: NSWindow {
     private let hudLabel = NSTextField(labelWithString: "")
     /// What this display shows, from its latest frame, for the menu. Empty until the first frame.
     private(set) var place = "", conditions = ""
-    /// Called when one whole day's highlights have played.
-    var onReelLooped: (() -> Void)?
     /// Called once, when the shore first covers this display.
     var onFirstFrame: (() -> Void)?
 
@@ -260,16 +254,16 @@ final class WallpaperWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// The art grid for this display at the chosen pixel size.
+    /// The art grid for this display.
     private var artSize: (w: Int, h: Int) {
-        let px = convertToBacking(NSRect(origin: .zero, size: frame.size)).size, k = Double(Settings.scale)
+        let px = convertToBacking(NSRect(origin: .zero, size: frame.size)).size, k = Double(PIXEL_SCALE)
         return (Int((Double(Int(px.width.rounded())) / k).rounded(.up)), Int((Double(Int(px.height.rounded())) / k).rounded(.up)))
     }
 
     /// Send the settings to this display's engine, creating it the first time. A new place, weather or size
     /// is built in the background while the old scene keeps animating.
-    func configure(hud: Bool, preview: Preview) {
-        var s = Settings.engineSettings(preview: preview)
+    func configure(hud: Bool) {
+        var s = Settings.engineSettings()
         let (w, h) = artSize
         s["W"] = w; s["H"] = h
         let d = display!
@@ -285,9 +279,9 @@ final class WallpaperWindow: NSWindow {
     }
 
     /// Follow a display that moved or changed resolution without starting over.
-    func fit(to screen: NSScreen, hud: Bool, preview: Preview) {
+    func fit(to screen: NSScreen, hud: Bool) {
         if frame != screen.frame { setFrame(screen.frame, display: true) }
-        configure(hud: hud, preview: preview)
+        configure(hud: hud)
     }
 
     /// Only called when something here changes (see Display.draw): the picture itself reaches the screen
@@ -315,7 +309,6 @@ final class WallpaperWindow: NSWindow {
             backgroundColor = NSColor(srgbRed: 0x0b / 255.0, green: 0x12 / 255.0, blue: 0x14 / 255.0, alpha: 1)
             onFirstFrame?() // after `place`, which the welcome and the menu show
         }
-        if f.reelLooped { onReelLooped?() }
         if let text = f.hud {
             if hudLabel.stringValue != text { hudLabel.stringValue = text }
             // keep clear of the Dock and the menu bar: the corner of the screen's visible area, not of the screen.
@@ -383,7 +376,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hidden: Bool { screensAsleep || screenLocked || screenSaverRunning }
     private var pendingScreenCheck: DispatchWorkItem?
     private var onBattery = PowerSource.onBattery()
-    private var preview = Preview.none
     private lazy var settingsWindow = SettingsWindowController(changed: { [weak self] in self?.applySettings() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -452,9 +444,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windows = NSScreen.screens.map { screen in
             let w = WallpaperWindow(screen: screen)
             NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: w)
-            w.onReelLooped = { [weak self] in self?.reelLooped() }
             w.onFirstFrame = { [weak self] in self?.firstFrameShown() }
-            w.configure(hud: Settings.hud, preview: preview)
+            w.configure(hud: Settings.hud)
             w.orderBack(nil)
             return w
         }
@@ -464,7 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Send the settings to every display's engine. It applies them in place and keeps showing the old
     /// picture while a new scene is built, so the desktop never goes blank.
     private func applySettings() {
-        for w in windows { w.configure(hud: Settings.hud, preview: preview) }
+        for w in windows { w.configure(hud: Settings.hud) }
         updatePause()
     }
 
@@ -525,7 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         NSLog("Windward: screen parameters changed, same displays, keeping the scenes")
-        for (w, screen) in zip(windows, screens) { w.fit(to: screen, hud: Settings.hud, preview: preview) }
+        for (w, screen) in zip(windows, screens) { w.fit(to: screen, hud: Settings.hud) }
     }
     @objc private func powerChanged() {
         DispatchQueue.main.async { self.onBattery = PowerSource.onBattery(); self.updatePause() }
@@ -577,15 +568,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(header("Watch"))
-        // while a day is playing, the one thing to offer is a way to stop it
-        switch preview {
-        case .highlights: menu.addItem(stopTop(item("Stop the highlights", #selector(playHighlights(_:)), nil, false)))
-        case .none:
-            let watchTop = item("Play the day's highlights", #selector(playHighlights(_:)), nil, false)
-            watchTop.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: nil)
-            watchTop.toolTip = "A whole day at this beach in a few minutes, then back to now"
-            menu.addItem(watchTop)
-        }
         let hud = item("Show conditions on the desktop", #selector(toggleHUD(_:)), nil, Settings.hud)
         hud.image = NSImage(systemSymbolName: "text.below.photo", accessibilityDescription: nil)
         hud.toolTip = "The beach, the light, weather, sunrise and sunset, the crowd and the tide, in the corner of the desktop"
@@ -649,10 +631,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         i.toolTip = "\(name) · \(place)"
         return i
     }
-    private func stopTop(_ i: NSMenuItem) -> NSMenuItem {
-        i.image = NSImage(systemSymbolName: "stop.circle", accessibilityDescription: nil)
-        return i
-    }
     private func submenu(_ title: String, _ sub: NSMenu) -> NSMenuItem {
         let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         i.submenu = sub
@@ -707,24 +685,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickWeather(_ s: NSMenuItem) { Settings.weather = s.representedObject as? String ?? "auto"; applySettings() }
     @objc private func toggleHUD(_ s: NSMenuItem) { Settings.hud.toggle(); applySettings() }
     @objc private func togglePause(_ s: NSMenuItem) { userPaused.toggle(); updatePause() }
-
-    // MARK: previews
-
-    /// One day's happenings, played through once (the engine says when it has come round to the morning).
-    @objc private func playHighlights(_ s: NSMenuItem) {
-        if preview == .highlights { stopPreview() } else { startPreview(.highlights) }
-    }
-    private func startPreview(_ p: Preview) {
-        if userPaused { userPaused = false }
-        preview = p
-        applySettings()
-    }
-    private func reelLooped() { if preview == .highlights { stopPreview() } }
-    private func stopPreview() {
-        guard preview != .none else { return }
-        preview = .none
-        applySettings()
-    }
 
     // MARK: windows of its own
 
