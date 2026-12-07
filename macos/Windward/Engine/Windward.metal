@@ -169,6 +169,9 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
     // light of the time of day, so the sea keeps its colour under it.
     // how deep in shadow the ground (or the water) is here: lit by the sky instead of the sun, below
     float shadowK = float(wsh[i]) / 255.0;
+    // on the water a shadow shows much less than on land (the surface mirrors the sky, which a shadow doesn't
+    // touch), and less still where it deepens, so a tall building's long shadow doesn't read as a reef
+    if (dn >= 0.0) shadowK *= 0.45 * (1.0 - 0.6 * min(1.0, dn / 30.0));
     float sheen = 0.0;
     const float sheenBase = U[U_sheenBase], sheenPath = U[U_sheenPath];
     if ((sheenBase > 0.0 || sheenPath > 0.0) && wsh[i] < 60) {
