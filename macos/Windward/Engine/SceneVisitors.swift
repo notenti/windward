@@ -62,7 +62,7 @@ extension Happenings {
         for i in s.camps.indices {
             let want = campOccupied(i) ? 1.0 : 0.0, p = pitch[i, default: 0]
             guard p != want else { continue }
-            let q = want > p ? min(1, p + dt / span(Happenings.PITCH_S)) : max(0, p - dt / span(Happenings.PITCH_S))
+            let q = want > p ? min(1, p + dt / Happenings.PITCH_S) : max(0, p - dt / Happenings.PITCH_S)
             pitch[i] = q
             if (p > 0) != (q > 0) { block(tentCells(i), q > 0) }
         }
@@ -134,7 +134,7 @@ extension Happenings {
         o.begin()
         outings.append(o)
         Happenings.trace?(String(format: "%6.1f %@ ", now.t, o.kind) + o.describe)
-        nextVisitTry = now.t + range(2, 6) * (Happenings.reelMode ? 0.3 : 1)
+        nextVisitTry = now.t + range(2, 6)
     }
 }
 

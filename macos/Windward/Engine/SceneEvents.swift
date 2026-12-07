@@ -15,7 +15,7 @@
 // rises past a towel, the towel stays away until its people have come and set it out, and when it falls below
 // one, it stays out until they've packed up and gone (see `latch` and `flow`). So the beach fills through the
 // morning as people arrive, a few at a time, and empties in the evening as they head home. Only when the
-// clock races ahead faster than anyone could walk (skipping through the quiet stretches of the highlights) does the rest of the crowd
+// clock races ahead faster than anyone could walk (as it can in the tools' fast runs) does the rest of the crowd
 // simply come and go.
 //
 // Like everything else, they keep out of each other's way: a way is found round whatever's put down on the
@@ -106,7 +106,7 @@ final class Happenings {
     /// towels whose people came (or went) a little ahead of the crowd, to spread out the morning's arrivals
     /// and the evening's going home: left as they are until the crowd catches up (or a while has passed)
     private var earlyUntil: [Int: Double] = [:]
-    /// how fast the clock runs against real time, smoothed (the highlights skip quiet stretches at 240)
+    /// how fast the clock runs against real time, smoothed
     private var lastHour = -1.0, clockRate = 1.0
     /// the clock is racing on faster than anyone could walk: the crowd just comes and goes
     /// at most this many towels' people coming or going at once; any more waiting than this just come or go
@@ -138,17 +138,6 @@ final class Happenings {
     private var castlesSet = false
     /// for a look at one: start this kind at the next look, whatever the moment
     static var force: String? = nil
-    /// a day's highlights (see Engine): one happening after another, each kind in turn, the long waits in them shorter
-    nonisolated(unsafe) static var reelMode = false
-    /// a stretch of time in a happening, shortened in the highlights
-    func span(_ seconds: Double) -> Double { Happenings.reelMode ? seconds * 0.3 : seconds }
-    /// when each kind was last shown in the highlights, and the hour the next may start (time races on between)
-    private var shown: [String: Double] = [:]
-    private var reelNext = -1.0
-    /// is anything happening? (people coming and going all day long don't count)
-    var busy: Bool { outings.contains { !$0.flow && !$0.lingering } }
-    /// what's happening (for the overlay)
-    var showing: String { outings.filter { !$0.flow && !$0.lingering }.map { $0.kind }.joined(separator: ", ") }
     /// for a look at what's happening: told of each happening as it starts, parks, sets out and ends
     static var trace: ((String) -> Void)? = nil
 
@@ -201,8 +190,8 @@ final class Happenings {
         visitFlow()
         pitchTents(dt)
         if t >= nextLook {
-            nextLook = t + (Happenings.reelMode ? 1.5 : range(4, 12))
-            if Happenings.reelMode { reelLook() } else { look() }
+            nextLook = t + range(4, 12)
+            look()
         }
     }
 
@@ -319,7 +308,7 @@ final class Happenings {
         outings.append(o)
         Happenings.trace?(String(format: "%6.1f %@ ", now.t, o.kind) + o.describe)
         // the next party a little while after
-        nextTry = now.t + range(1.5, 6) * (Happenings.reelMode ? 0.3 : 1)
+        nextTry = now.t + range(1.5, 6)
     }
     /// towel k is out from now on (nobody could have walked there in time)
     private func popIn(_ k: Int, _ why: String) { mode[k] = 2; wasOut[k] = true; noteSpot("towel \(k) in", why) }
@@ -409,18 +398,6 @@ final class Happenings {
             r -= w
             if r <= 0 { start(k); return }
         }
-    }
-
-    /// In the highlights: once nothing's happening, the next kind the moment suits that's gone longest unseen.
-    private func reelLook() {
-        if let f = Happenings.force { Happenings.force = nil; start(f); return }
-        guard !busy else { return }
-        let hr = now.hour
-        // a new lap of the day starts over
-        if reelNext < 0 || hr + 6 < reelNext { reelNext = hr }
-        if hr < reelNext { return }
-        let order = kinds.filter { $0.weight(self) > 0 }.sorted { shown[$0.name, default: -1] < shown[$1.name, default: -1] }
-        for k in order where start(k.name) { shown[k.name] = now.t; reelNext = hr + range(0.8, 1.35); return }
     }
 
     @discardableResult
@@ -1192,7 +1169,7 @@ class Happening {
     /// something to look at: nothing else big happens at the same time
     var big: Bool { false }
     /// it's there, but nothing's going on with it (a sandcastle standing): it doesn't count as something
-    /// happening, for the director or the highlights
+    /// happening, for the director
     var lingering: Bool { false }
     var since = 0.0
     /// who's in it, and the ways they're walking
@@ -1609,7 +1586,7 @@ final class Outing: Happening {
                 if hasGear { h.mode[k] = 3; phase = .setUp; since = 0 } else { startSwim() }
             }
         case .setUp:
-            open = min(1, open + n.dt / h.span(3))
+            open = min(1, open + n.dt / 3)
             if open >= 1 { startSwim() }
         case .swim:
             let done = moveLegs(n)
@@ -1622,7 +1599,7 @@ final class Outing: Happening {
                 if hasGear { h.mode[k] = 3; h.lounging.remove(k); phase = .takeDown; since = 0 } else { startRollUp() }
             }
         case .takeDown:
-            open = max(0, open - n.dt / h.span(2.5))
+            open = max(0, open - n.dt / 2.5)
             if open <= 0 { startRollUp() }
         case .rollUp:
             rows = max(0, rows - n.dt * 4.5)

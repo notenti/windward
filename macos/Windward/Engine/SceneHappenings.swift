@@ -396,7 +396,7 @@ final class Blowaway: Happening {
                 else { carrying = true; legs = [Leg(who: 0, pl: back, s: 0, v: h.range(3, 3.6))] }
             }
         case .plant:
-            open = min(1, open + n.dt / h.span(2.5))
+            open = min(1, open + n.dt / 2.5)
             if open >= 1 {
                 // back under it
                 h.mode[k] = before; h.claimed.remove(k); h.gearBusy.remove(k)
@@ -462,7 +462,7 @@ final class Blowaway: Happening {
 final class Squall: Happening {
     let up = 45.0, hold: Double, down = 60.0
     override var big: Bool { true }
-    override init(_ h: Happenings) { hold = h.span(h.range(70, 160)); super.init(h) }
+    override init(_ h: Happenings) { hold = h.range(70, 160); super.init(h) }
     /// (as the sky darkens, those who'd rather not sit it out pack up)
     override func begin() { h.showerComing() }
     static func make(_ h: Happenings) -> Happening? { Squall(h) }
@@ -487,7 +487,7 @@ final class Honu: Happening {
     private var s = 0.0
 
     init(_ h: Happenings, _ way: PathLine, _ landAt: Double, _ box: Rect, _ foot: Footing) {
-        self.way = way; self.landAt = landAt; self.box = box; self.foot = foot; rest = h.span(h.range(180, 420)); ph = h.R() * 6.28
+        self.way = way; self.landAt = landAt; self.box = box; self.foot = foot; rest = h.range(180, 420); ph = h.R() * 6.28
         super.init(h)
     }
     /// somewhere a few pixels up the sand, with room all round, off the walkers' ways, and open sea in front
@@ -620,7 +620,7 @@ final class Rescue: Happening {
             if moveLegs(n) { phase = .rest; since = 0 }
         case .rest:
             // a minute on the sand by the tower, then back in (more carefully)
-            if since > h.span(20) { legs = [Leg(who: 1, pl: back, s: 0, v: 2.6)]; phase = .back; since = 0 }
+            if since > 20 { legs = [Leg(who: 1, pl: back, s: 0, v: 2.6)]; phase = .back; since = 0 }
         case .back:
             if moveLegs(n) { phase = .done; return false }
         case .done: return false
@@ -799,7 +799,7 @@ final class Sandcastle: Happening {
 
     init(_ h: Happenings, _ c: P2, _ come: PathLine, _ go: PathLine, _ towel: Int) {
         self.c = c; comeWay = come; goWay = go; self.towel = towel
-        buildFor = h.span(h.range(240, 480)); standFor = h.span(h.range(2400, 4200))
+        buildFor = h.range(240, 480); standFor = h.range(2400, 4200)
         bucket = [RGB(214, 58, 48), RGB(47, 134, 200), RGB(242, 200, 64), RGB(63, 163, 122)][Int((h.R() * 4).rounded(.down))]
         super.init(h)
         party = [Happening.look([h.R(), h.R(), h.R()])]

@@ -24,8 +24,6 @@ final class Engine: @unchecked Sendable {
         let hud: String?
         /// What's showing, for the menu: "Waimea Bay · North Shore · Oʻahu" and "Clear · Golden hour · Sunset 5:02 PM".
         var place = "", conditions = ""
-        /// The highlights came round to the morning again: one whole day's highlights have played.
-        var reelLooped = false
     }
 
     // MARK: - settings and the clock
@@ -33,16 +31,7 @@ final class Engine: @unchecked Sendable {
     private var W = 0, H = 0, coast = "auto", seedSetting = "daily", weather = "auto", whales = true, fireworks = true
     private var hour: Double? = nil, sunrise: Double? = nil, sunset: Double? = nil
     private var clockReal = Date().timeIntervalSince1970, clockBase = Date().timeIntervalSince1970
-    private func clock() -> Date { reel ? Date(timeIntervalSince1970: reelClock) : Date(timeIntervalSince1970: clockBase + (Date().timeIntervalSince1970 - clockReal)) }
-    /// The highlights of a day: from six in the morning to half past nine at night, the clock races on while
-    /// nothing's happening (faster still in the dark) and runs at its real pace while something is, so each
-    /// happening plays out in full; then round again.
-    private var reel = false, reelClock = 0.0
-    static let REEL_DAY = 240.0, REEL_NIGHT = 1500.0
-    private func reelStart() -> Double {
-        let cal = Calendar.current, day = cal.startOfDay(for: Date())
-        return (cal.date(byAdding: .hour, value: 6, to: day) ?? day).timeIntervalSince1970
-    }
+    private func clock() -> Date { Date(timeIntervalSince1970: clockBase + (Date().timeIntervalSince1970 - clockReal)) }
 
     private struct Current { var key: String; var W: Int; var H: Int; var live: LiveScene; var id: Int }
     private var cur: Current?, pending: Current?
@@ -79,7 +68,7 @@ final class Engine: @unchecked Sendable {
         if cur == nil { install(n); pending = nil } else { pending = n }
     }
 
-    /// Change settings: { W, H, coast, seed, weather, whales, fireworks, reel, hour, sunrise, sunset, date }.
+    /// Change settings: { W, H, coast, seed, weather, whales, fireworks, hour, sunrise, sunset, date }.
     /// `date` (seconds since 1970) sets the clock to that moment, for checks and pictures.
     func set(_ s: [String: Any]) {
         var newScene = false
@@ -95,10 +84,6 @@ final class Engine: @unchecked Sendable {
         if s.keys.contains("sunrise") { sunrise = (s["sunrise"] as? NSNumber)?.doubleValue }
         if s.keys.contains("sunset") { sunset = (s["sunset"] as? NSNumber)?.doubleValue }
         if let v = s["fireworks"] as? Bool { fireworks = v; cur?.live.opts.fireworks = v; pending?.live.opts.fireworks = v }
-        if let v = s["reel"] as? Bool, v != reel {
-            reel = v; Happenings.reelMode = v
-            if v { reelClock = reelStart() } else { let now = Date().timeIntervalSince1970; clockBase = now; clockReal = now }
-        }
         if newScene { rebuild() }
     }
 
@@ -146,14 +131,12 @@ final class Engine: @unchecked Sendable {
     private func hudText(_ i: LiveInfo) -> String {
         let tide = i.tide > 0.33 ? "High tide" : i.tide < -0.33 ? "Low tide" : "Mid tide"
         let crowd = i.crowd < 0.08 ? "Empty beach" : i.crowd < 0.35 ? "Quiet beach" : i.crowd < 0.7 ? "Busy beach" : "Packed beach"
-        // the menu bar already shows the time; the scene's own clock only matters while the highlights play
-        let clock = reel ? "\(Engine.clockText(i.hour))  ·  " : ""
-        var lines = [
+        // the menu bar already shows the time
+        let lines = [
             "\(i.biomeName) · \(i.place)",
-            "\(clock)\(Engine.lightName(i))  ·  \(i.weather)\(i.fireworks ? "  ·  Fireworks" : "")",
+            "\(Engine.lightName(i))  ·  \(i.weather)\(i.fireworks ? "  ·  Fireworks" : "")",
             "Sunrise \(Engine.clockText(i.sunrise))  ·  Sunset \(Engine.clockText(i.sunset))  ·  \(crowd)  ·  \(tide)",
         ]
-        if reel { lines.append("Highlight: " + ((i.scene.happenings?.showing).flatMap { $0.isEmpty ? nil : $0 } ?? "waiting for the next one…")) }
         return lines.joined(separator: "\n")
     }
 
@@ -212,14 +195,6 @@ final class Engine: @unchecked Sendable {
         let t0 = CACurrentMediaTime()
         let dt = lastNow < 0 ? 0 : min(0.25, (nowMs - lastNow) / 1000)
         lastNow = nowMs; tAnim += dt
-        var reelLooped = false
-        if reel {
-            let busy = c.live.primary?.happenings?.busy ?? false
-            let h = Calendar.current.dateComponents([.hour, .minute], from: clock())
-            let hr = Double(h.hour ?? 12) + Double(h.minute ?? 0) / 60
-            reelClock += dt * (busy ? 1 : hr >= 6.5 && hr < 20 ? Engine.REEL_DAY : Engine.REEL_NIGHT)
-            if hr >= 21.5 { reelClock = reelStart(); reelLooped = true }
-        }
         let date = clock()
         if seedSetting == "daily" && Daylight.dayKey(date) != dayShown { dayShown = Daylight.dayKey(date); rebuild() }
         let info = c.live.frame(date, tAnim, gp, fireworksBuf: f.contents().assumingMemoryBound(to: UInt32.self), fireworksUsed: &fireworksUsed, hourOverride: hour)
@@ -279,10 +254,9 @@ final class Engine: @unchecked Sendable {
         if let d = drawable { cb.present(d) }
         cb.commit()
         lastCommand = cb
-        return Frame(width: w, height: h, hud: wantHud || reel ? hudText(info) : nil,
+        return Frame(width: w, height: h, hud: wantHud ? hudText(info) : nil,
                      place: "\(info.biomeName) · \(info.place)",
-                     conditions: "\(info.weather)  ·  \(Engine.lightName(info))  ·  Sunset \(Engine.clockText(info.sunset))",
-                     reelLooped: reelLooped)
+                     conditions: "\(info.weather)  ·  \(Engine.lightName(info))  ·  Sunset \(Engine.clockText(info.sunset))")
     }
 
     /// For checks: draw the frame into a texture and wait for it.
