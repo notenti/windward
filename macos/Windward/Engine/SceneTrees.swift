@@ -333,12 +333,14 @@ extension Scene {
             for it in items { plantTree(it.0, it.1, it.2) }
         }
         // palm shadows: the trunk's is fixed; the crown's sways with it, so it's drawn each frame (palmShadow).
-        // The crown still stands up there, catching the shadows of taller things.
+        // The crown still stands up there, catching the shadows of taller palms. It doesn't catch the fixed
+        // shadows (a building's): they'd stop on the crown, where it's drawn unshaded, and leave a hole in the
+        // ground behind it that the crown's own swaying shadow only half fills, a ring of sunlit sand.
         for pl in palms {
             let K = pl.h * 2.2
             cast(pl.x, pl.y, 0, K, 1)
             palmPixels(pl, 0) { x, y, _, _, _, _ in
-                if inB(x, y) { let i = Int(y) * W + Int(x); if Float(K) > floatH[i] { floatH[i] = Float(K) } }
+                if inB(x, y) { let i = Int(y) * W + Int(x); if Float(K) > crownH[i] { crownH[i] = Float(K) } }
             }
         }
     }

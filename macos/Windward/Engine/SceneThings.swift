@@ -97,6 +97,15 @@ extension Scene {
         // shadows are gentle: three-quarters strength, and the pixel along each one's edge half that, so it
         // softens into the ground rather than being cut out of it
         defer {
+            // close the pinholes the rays leave between them: where a rotated wall's pixels step in a staircase,
+            // neighbouring rays land a pixel apart, and the gaps line up into a grid of light dots
+            let raw = m
+            for y in 1..<(H - 1) { for x in 1..<(W - 1) {
+                let i = y * W + x
+                if raw[i] != 0 { continue }
+                let h = min(raw[i - 1], raw[i + 1]), v = min(raw[i - W], raw[i + W])
+                if h > 0 || v > 0 { m[i] = max(h, v) }
+            } }
             let src = m
             for i in 0..<N where src[i] > 0 {
                 let x = i % W, y = i / W
@@ -126,9 +135,9 @@ extension Scene {
                                 let X = (c.x + dx * Float(t)).rounded(), Y = (c.y + dy * Float(t)).rounded()
                                 if X < 0 || Y < 0 || X >= Wf || Y >= Hf { break }
                                 let i = Int(Y) * W + Int(X), z = k * (1 - Float(t) / Float(steps))
-                                // and paler further from what casts it, where more of the sky gets in
-                                let far = len * k * Float(t) / Float(steps)
-                                let s = UInt8(Float(c.s) * (1 - 0.35 * min(1, far / 40)))
+                                // as deep however far it falls: a shadow is just where the sun doesn't reach, so
+                                // one inside another (a palm's in a tower's) doesn't show
+                                let s = c.s
                                 if i != own && fl[i] > 0 && fl[i] >= z && fl[i] < k - 0.02 {
                                     if M[i] < s { M[i] = s }   // a lower canopy catches it
                                     break

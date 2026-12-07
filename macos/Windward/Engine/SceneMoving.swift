@@ -495,8 +495,8 @@ extension Scene {
     }
 
     /// The shadow of a palm's crown in pose st for the sun's shadow vector sv: the pixels it falls on and how
-    /// deep, worked out as shadowMask does (on the first thing in the way, paler further off, softer at its
-    /// edge), and kept until the sun moves.
+    /// deep, worked out as shadowMask does (on the first thing in the way, as deep however far it falls,
+    /// softer at its edge), and kept until the sun moves.
     func palmShadow(_ pl: Palm, _ st: Int, _ sv: RGB) -> [(Int32, Float)] {
         let key = "\(Int(Num.round(sv.x * 16))),\(Int(Num.round(sv.y * 16)))"
         if pl.shadeFor != key { pl.shadeFor = key; pl.shades.removeAll(keepingCapacity: true) }
@@ -512,9 +512,9 @@ extension Scene {
                 let X = (cx + dx * Float(t)).rounded(), Y = (cy + dy * Float(t)).rounded()
                 if X < 0 || Y < 0 || X >= Float(W) || Y >= Float(H) { break }
                 let i = Int(Y) * W + Int(X), z = k * (1 - Float(t) / Float(steps))
-                let far = len * k * Float(t) / Float(steps), s = 1 - 0.35 * min(1, far / 40)
-                if !own.contains(i) && floatH[i] > 0 && floatH[i] >= z && floatH[i] < k - 0.3 { deep[Int32(i)] = max(deep[Int32(i)] ?? 0, s); break }
-                if !own.contains(i) && topH[i] >= z { if topH[i] < k - 0.02 && floatH[i] <= topH[i] { deep[Int32(i)] = max(deep[Int32(i)] ?? 0, s) }; break }
+                let fl = max(floatH[i], crownH[i])
+                if !own.contains(i) && fl > 0 && fl >= z && fl < k - 0.3 { deep[Int32(i)] = 1; break }
+                if !own.contains(i) && topH[i] >= z { if topH[i] < k - 0.02 && fl <= topH[i] { deep[Int32(i)] = 1 }; break }
                 t += 1
             }
         }

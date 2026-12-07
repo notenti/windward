@@ -86,6 +86,8 @@ final class Scene {
     var wshade: [UInt8] = [], occ: [UInt8] = []
     /// everything that casts a shadow, and how high whatever stands on each pixel reaches (in units of SV)
     var casters: [Caster] = [], topH: [Float] = [], floatH: [Float] = []
+    /// how high the palm crowns stand: apart from floatH, since a crown sways and its shadow is drawn each frame
+    var crownH: [Float] = []
     var amt = 0.0
     /// the sun's shadow vector this frame (set as a frame starts)
     var liveSV = RGB(0, 0, 0)
@@ -174,7 +176,7 @@ final class Scene {
         buildWaterColours()
         buildLandColours()
         over = [UInt32](repeating: 0, count: N); canopy = over
-        wshade = [UInt8](repeating: 0, count: N); occ = wshade; topH = [Float](repeating: 0, count: N); floatH = topH
+        wshade = [UInt8](repeating: 0, count: N); occ = wshade; topH = [Float](repeating: 0, count: N); floatH = topH; crownH = topH
         amt = (TOD["amt"].num ?? 0) * (WX["amt"].num ?? 1)
         buildSitePlaces()
         let ground = base
@@ -188,7 +190,7 @@ final class Scene {
         if opts.live { buildLiveExtras() }
         buildStreetLamps()
         // things set down on the ground (loungers, huts, umbrellas) stand a little above it, out of the low shadows
-        for i in 0..<N where base[i] != ground[i] && topH[i] == 0 && floatH[i] == 0 { topH[i] = 0.6 }
+        for i in 0..<N where base[i] != ground[i] && topH[i] == 0 && floatH[i] == 0 && crownH[i] == 0 { topH[i] = 0.6 }
         shadowMask(SV, into: &wshade)
     }
 
