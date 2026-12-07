@@ -713,13 +713,18 @@ extension Scene {
             let q = (un - bow) / (1 - bow)
             return Bm / 2 * (un > bow ? max(0, 1 - q * q).squareRoot() : (un < -0.9 ? 0.85 : 1))
         }
-        func wake(_ x: Double, _ y: Double, _ ang: Double, _ L: Double, _ spread: Double = 0.28, _ len: Double = 26) {
+        func wake(_ x: Double, _ y: Double, _ ang: Double, _ L: Double, _ spread: Double = 0.28, _ len: Double = 26, beam: Double = 3) {
             let ca = cos(ang), sa = sin(ang)
             for sg in [-1.0, 1.0] {
+                // the bow wave, peeling off either side of the stem
+                for k in 0..<3 {
+                    let K = Double(k), uu = L / 2 - 0.5 - K * 1.3, v = sg * (0.8 + K * 0.9 + beam * 0.1 * K)
+                    if Noise.hash2(K + sg * 3, (t * 5).rounded(.down), 9) < 0.8 { plotF(x + uu * ca - v * sa, y + uu * sa + v * ca, foam, 0.75 - K * 0.15) }
+                }
                 var k = 0.0
                 while k < len {
                     if Noise.hash2(Num.round(k * 3), (t * 6).rounded(.down), sg + 7) < 0.55 {
-                        let uu = -L / 2 - k, v = sg * (1.5 + k * spread)
+                        let uu = -L / 2 - k, v = sg * (max(1.5, beam * 0.4) + k * spread)
                         plotF(x + uu * ca - v * sa, y + uu * sa + v * ca, foam, 0.8 * (1 - k / len))
                     }
                     k += 0.7
@@ -729,6 +734,86 @@ extension Scene {
                 let uu = -L / 2 - Noise.hash2(Double(k), (t * 8).rounded(.down), 5) * 6, v = (Noise.hash2((t * 8).rounded(.down), Double(k), 6) - 0.5) * 2
                 plotF(x + uu * ca - v * sa, y + uu * sa + v * ca, foam, 0.7)
             }
+        }
+        // a shadow on the open water, never over anything already drawn there (the boat casting it least of all)
+        let boatShade = 0.3 * AMT / 0.4
+        func plotS(_ x0: Double, _ y0: Double, _ a: Double) {
+            let x = Num.round(x0), y = Num.round(y0)
+            if x < 0 || y < 0 || x >= Wd || y >= Hd { return }
+            let i = Int(y) * W + Int(x)
+            if T[i] != 0 || over[i] != 0 || LAY.buf[i] != 0 { return }
+            LAY.put(i, SHADOW, a)
+        }
+        // where the shadow of something h high falls (h in the units of the sun's shadow vector), kept to a
+        // length that still reads as the boat's own when the sun is low
+        func castBy(_ h: Double) -> P2 {
+            let len = (SVd.x * SVd.x + SVd.y * SVd.y).squareRoot() * h, cap = 6 + h * 4
+            let k = len > cap ? cap / len : 1
+            return P2(SVd.x * h * k, SVd.y * h * k)
+        }
+        // every pixel inside the triangle a, b, c (sampled at pixel centres, a little generously so a thin one still shows)
+        func fillTri(_ a: P2, _ b: P2, _ c: P2, _ put: (Double, Double) -> Void) {
+            let d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+            if abs(d) < 0.01 { return }
+            var yy = min(a.y, b.y, c.y).rounded(.down)
+            while yy <= max(a.y, b.y, c.y).rounded(.up) {
+                var xx = min(a.x, b.x, c.x).rounded(.down)
+                while xx <= max(a.x, b.x, c.x).rounded(.up) {
+                    let l1 = ((b.y - c.y) * (xx - c.x) + (c.x - b.x) * (yy - c.y)) / d
+                    let l2 = ((c.y - a.y) * (xx - c.x) + (a.x - c.x) * (yy - c.y)) / d
+                    if l1 >= -0.08 && l2 >= -0.08 && 1 - l1 - l2 >= -0.08 { put(xx, yy) }
+                    xx += 1
+                }
+                yy += 1
+            }
+        }
+        // the shadow of a bare mast at deck point (u, 0), h high
+        func mastShadow(_ x: Double, _ y: Double, _ ang: Double, _ u: Double, _ h: Double) {
+            let top = castBy(h), low = castBy(0.4), F = P2(x + u * cos(ang), y + u * sin(ang))
+            var k = 0.0
+            while k <= 1 { plotS(F.x + low.x + (top.x - low.x) * k, F.y + low.y + (top.y - low.y) * k, boatShade * 0.7); k += 0.06 }
+        }
+        /// A sail seen from above: a thin curve of cloth from the mast at deck point `foot` to the clew, bellied
+        /// out to leeward (`side`), standing `h` high, so its shadow is a long triangle on the water. Points are
+        /// on the boat's deck (u along it, v across).
+        func sail(_ x: Double, _ y: Double, _ ang: Double, foot: P2, clew: P2, side: Double, h: Double, cloth: RGB, belly: Double = 0.24) {
+            let ca = cos(ang), sa = sin(ang)
+            func at(_ p: P2) -> P2 { P2(x + p.x * ca - p.y * sa, y + p.x * sa + p.y * ca) }
+            let F = at(foot), C = at(clew)
+            // the shadow: mast foot, masthead and clew, each where the sun puts it
+            let top = castBy(h), low = castBy(0.35)
+            fillTri(P2(F.x + low.x, F.y + low.y), P2(F.x + top.x, F.y + top.y), P2(C.x + low.x, C.y + low.y)) { plotS($0, $1, boatShade * 0.6) }
+            // the cloth, curving out to leeward, lit along the luff and greying toward the leech
+            let du = clew.x - foot.x, dv = clew.y - foot.y, chord = (du * du + dv * dv).squareRoot()
+            if chord < 0.5 { return }
+            var nu = -dv / chord, nv = du / chord
+            if nv * side < 0 { nu = -nu; nv = -nv }
+            // filled from the boom out to the belly: a crescent, lit on its windward face, its leeward edge in its
+            // own shade (which is what shows the cloth standing up off a pale deck)
+            let lit = Colour.mix(cloth, WHITE, 0.3), shade = Colour.mix(cloth, RGB(120, 132, 150), 0.42)
+            var k = 0.0
+            while k <= 1.0001 {
+                let bow = 4 * k * (1 - k) * belly * chord * (k < 0.35 ? 1 : 1 - (k - 0.35) * 0.5)
+                // the boom under its foot, the one dark line that sets the cloth off a pale deck
+                if k > 0.08 { let B = at(P2(foot.x + du * k - nu * 0.5, foot.y + dv * k - nv * 0.5)); plotW(B.x, B.y, RGB(96, 100, 108)) }
+                var w = 0.0
+                while w <= bow + 0.9 {
+                    let pu = foot.x + du * k + nu * w, pv = foot.y + dv * k + nv * w
+                    let P = at(P2(pu, pv))
+                    plotW(P.x, P.y, w > bow - 0.1 && k > 0.06 ? shade : w < 0.6 && k < 0.7 ? lit : k > 0.88 ? Colour.mix(cloth, shade, 0.5) : cloth)
+                    w += 0.45
+                }
+                k += 0.4 / max(1, chord)
+            }
+            plotW(F.x, F.y, RGB(70, 72, 78))
+        }
+        /// someone standing on a board at deck point (u, 0), facing along it, and the shadow they cast
+        func standUp(_ x: Double, _ y: Double, _ ang: Double, _ u: Double, shirt: RGB, skin: RGB, hair: RGB, tall: Double = 1) {
+            let cx = Num.round(x + u * cos(ang)), cy = Num.round(y + u * sin(ang))
+            for (dx, dy, p) in walkLooks.person(heading: ang, frame: 1, small: false, carrying: false) {
+                plotW(cx + Double(dx), cy + Double(dy), p == .hair ? hair : p == .shirt ? shirt : skin)
+            }
+            Shadows.standing(cx, cy, sv: P2(SVd.x, SVd.y), amt: AMT, tall: tall) { plotS($0, $1, $3) }
         }
         var navLights: [(Double, Double, String)] = []
         for b in boats {
@@ -746,9 +831,6 @@ extension Scene {
             } else { x = wrapX(b.x0 + b.vx * t); y = courses[b.course].at(x); moving = true }
             let ty = b.type, onW = !b.beached
             own("boat:\(ty)", b.beached ? 0 : 1)
-            if moving && ty != "seaplane" {
-                wake(x, y, ang, BOATLEN[ty] ?? 10, ty == "jetski" || ty == "rib" ? 0.4 : 0.28, ty == "yacht" || ty == "ship" ? 34 : ty == "jetski" ? 18 : 22)
-            }
             if !moving && !b.beached && Noise.hash2((t * 2).rounded(.down), Double(Num.i32(b.ph * 100)), 1) < 0.3 {
                 let L = BOATLEN[ty] ?? 10
                 plotF(x + cos(ang) * L / 2, y + sin(ang) * L / 2, foam, 0.5)
@@ -756,11 +838,28 @@ extension Scene {
             let rad = (BOATLEN[ty] ?? 12) / 2 + 8
             let people = b.people
             var fn: ((Double, Double) -> RGB?)? = nil
+            // what's drawn after the hull: the sails (with their shadows) and anyone standing up
+            var after: (() -> Void)? = nil
+            // how high the hull stands out of the water, for its shadow
+            var freeboard = 0.3
+            // the side the wind fills the sails from: one wind for the whole bay, so every boom swings the same way on screen
+            let lee: Double = cos(ang) >= 0 ? 1 : -1
             switch ty {
             case "sailboat":
                 let L = 18.0, Bm = 5.0
+                freeboard = 0.5
+                let mast = L * 0.15, swing = sin(t * 0.4 + b.ph) * 0.06
+                after = {
+                    if moving {
+                        // main and jib, the boom well out
+                        let boom = 0.72 + swing
+                        sail(x, y, ang, foot: P2(mast, 0), clew: P2(mast - L * 0.4 * cos(boom), lee * L * 0.4 * sin(boom)), side: lee, h: 4.2, cloth: RGB(250, 249, 244), belly: 0.24)
+                        sail(x, y, ang, foot: P2(L * 0.47, 0), clew: P2(mast - 0.8, lee * 1.8), side: lee, h: 3.2, cloth: RGB(244, 244, 240), belly: 0.26)
+                    } else { mastShadow(x, y, ang, mast, 4.2) }
+                }
                 fn = { u, v in
-                    if moving && u < L * 0.15 && u > L * 0.15 - L * 0.6 && v >= -0.3 && v <= (L * 0.15 - u) * 0.2 + 0.4 { return v > (L * 0.15 - u) * 0.2 - 0.6 ? RGB(212, 206, 194) : RGB(252, 250, 242) }
+                    // at anchor: the main furled along the boom under its blue cover
+                    if !moving && u < L * 0.15 && u > -L * 0.32 && abs(v) < 0.6 { return u > L * 0.13 ? RGB(70, 72, 78) : RGB(40, 70, 120) }
                     let hw = hullW(u, L, Bm); if hw < 0 || abs(v) > hw { return nil }
                     if abs(v) > hw - 1 { return v > 0 ? RGB(206, 210, 216) : RGB(246, 246, 242) }
                     if u > -L * 0.42 && u < -L * 0.2 { return RGB(120, 92, 64) }
@@ -783,8 +882,17 @@ extension Scene {
                 }
             case "catamaran":
                 let L = 32.0, off = 4.0
+                freeboard = 0.6
+                let swing = sin(t * 0.35 + b.ph) * 0.5
+                after = {
+                    if moving {
+                        sail(x, y, ang, foot: P2(L * 0.08, 0), clew: P2(L * 0.08 - L * 0.3, lee * (7.4 + swing)), side: lee, h: 6.5, cloth: RGB(250, 249, 244), belly: 0.2)
+                        sail(x, y, ang, foot: P2(L * 0.4, 0), clew: P2(L * 0.14, lee * 3), side: lee, h: 5, cloth: RGB(246, 246, 242), belly: 0.26)
+                    } else { mastShadow(x, y, ang, L * 0.08, 6.5) }
+                }
                 fn = { u, v in
-                    if moving && u < 0 && u > -L * 0.55 && v <= 0.3 && v >= -((-u) * 0.16) - 0.4 { return v < -((-u) * 0.16) + 0.6 ? RGB(214, 208, 196) : RGB(252, 250, 242) }
+                    if abs(u - L * 0.08) < 0.6 && abs(v) < 0.6 { return RGB(70, 72, 78) }
+                    if !moving && u < L * 0.08 && u > -L * 0.34 && abs(v) < 0.6 { return RGB(214, 214, 208) }
                     // (each hull, left then right; this runs for every pixel, so no array to step through)
                     for sg in stride(from: -1.0, through: 1.0, by: 2.0) { let hw = hullW(u, L, 2.6, 0.6); if hw >= 0 && abs(v - sg * off) <= hw { return (v - sg * off) > hw * 0.3 ? RGB(200, 204, 210) : RGB(246, 246, 242) } }
                     if abs(u) > L / 2 || abs(v) >= off { return nil }
@@ -877,8 +985,10 @@ extension Scene {
                 let L = 9.0, Bm = 2.2
                 let pside: Double = Num.mod((t * 1.2 + b.ph).rounded(.down), 2) != 0 ? 1 : -1
                 fn = { u, v in
-                    if abs(u) < 0.7 && v * pside > 1 && v * pside < 4 { return RGB(50, 50, 50) }
-                    let hw = hullW(u, L, Bm, 0.2); if hw < 0 || abs(v) > hw { return nil }
+                    let hw = hullW(u, L, Bm, 0.2)
+                    // the paddle across them, rocking: the blade going in reaches forward, the other comes up behind
+                    if abs(v) > max(0, hw) && abs(v) < 3.6 && abs(u - 0.3 - pside * v * 0.28) < 0.55 { return abs(v) > 2.5 ? Colour.mix(b.c2, BLACK, 0.2) : RGB(60, 60, 64) }
+                    if hw < 0 || abs(v) > hw { return nil }
                     if abs(u) < 0.7 { return b.skin }
                     if abs(u + 1) < 0.7 { return people[0] }
                     return b.c1
@@ -887,12 +997,15 @@ extension Scene {
             case "sup":
                 let L = 12.0, Bm = 2.6
                 let side: Double = Num.mod((t * 0.9 + b.ph).rounded(.down), 2) != 0 ? 1 : -1
+                // the blade goes in ahead and is drawn back along the board
+                let stroke = Num.mod(t * 0.9 + b.ph, 1), pu = 2.2 - stroke * 3.5
                 fn = { u, v in
-                    if abs(u - 0.5) < 0.6 && v * side > 1 && v * side < 4 { return RGB(60, 50, 40) }
+                    if moving && abs(u - pu) < 0.6 && v * side > 1.4 && v * side < 2.6 { return RGB(50, 44, 38) }
                     let hw = hullW(u, L, Bm, 0.3); if hw < 0 || abs(v) > hw { return nil }
-                    if abs(u) < 0.8 && abs(v) < 1 { return abs(v) < 0.5 && u > 0 ? RGB(40, 30, 25) : people[0] }
-                    return abs(v) < 0.5 ? b.c1 : RGB(246, 246, 240)
+                    if abs(v) < 0.5 && u > L * 0.3 { return b.c1 }
+                    return abs(v) > hw - 0.6 ? RGB(214, 216, 220) : RGB(246, 246, 240)
                 }
+                after = { standUp(x, y, ang, -0.5, shirt: people[0], skin: b.skin, hair: HAIR[Int(Num.mod(b.ph * 7, Double(HAIR.count)))]) }
             case "jetski":
                 let L = 6.0, Bm = 3.0
                 fn = { u, v in
@@ -954,24 +1067,24 @@ extension Scene {
                     return nil
                 }
             case "windsurf":
-                let L = 8.0, lean = 2.5 + sin(t * 1.3 + b.ph) * 0.6
+                let L = 8.0, pump = sin(t * 1.3 + b.ph) * 0.5
                 fn = { u, v in
-                    let sv = v * sgn(b.vx == 0 ? 1 : b.vx)
-                    if u > -2.5 && u < 2.5 && sv < -0.4 && sv > -lean - 3 + abs(u) * 0.9 { return abs(u) < 0.6 ? RGB(40, 40, 44) : (u > 0 ? b.c1 : Colour.mix(b.c1, WHITE, 0.4)) }
-                    if abs(u + 0.5) < 0.7 && abs(sv) < 0.6 { return b.skin }
-                    if abs(u - 0.5) < 0.6 && abs(sv) < 0.6 { return b.people[0] }
                     let hw = hullW(u, L, 2, 0.3); if hw < 0 || abs(v) > hw { return nil }
-                    return RGB(246, 246, 242)
+                    return abs(v) < 0.5 && u > 1.5 ? b.c2 : RGB(246, 246, 242)
+                }
+                after = {
+                    // the rider leans back on the boom, the sail raked back and filled out to leeward
+                    sail(x, y, ang, foot: P2(1.2, 0), clew: P2(-3.4, lee * (2.2 + pump)), side: lee, h: 2.4, cloth: b.c1, belly: 0.3)
+                    standUp(x, y, ang, -1.2, shirt: b.people[0], skin: b.skin, hair: HAIR[Int(Num.mod(b.ph * 7, Double(HAIR.count)))], tall: 0.9)
                 }
                 if moving { for k in 0..<8 { let K = Double(k); plotF(x - (4 + K) * cos(ang) + (Noise.hash2(K, (t * 10).rounded(.down), 5) - 0.5) * 1.5, y - (4 + K) * sin(ang), foam, 0.8) } }
             case "kitesurf":
                 let L = 5.0
                 fn = { u, v in
-                    if abs(u) < 0.7 && abs(v) < 0.7 { return b.skin }
-                    if abs(u + 1) < 0.6 && abs(v) < 0.6 { return b.people[0] }
                     let hw = hullW(u, L, 1.6, 0.3); if hw < 0 || abs(v) > hw { return nil }
                     return b.c2
                 }
+                after = { standUp(x, y, ang, 0, shirt: b.people[0], skin: b.skin, hair: HAIR[Int(Num.mod(b.ph * 7, Double(HAIR.count)))], tall: 0.9) }
                 if moving { for k in 0..<10 { let K = Double(k); plotF(x - (3 + K) * cos(ang) + (Noise.hash2(K, (t * 12).rounded(.down), 6) - 0.5) * K * 0.25, y - (3 + K) * sin(ang), foam, 0.85) } }
                 // the kite flies up-wind and ahead, on two lines (in the air, over anything)
                 let rider = who
@@ -988,6 +1101,27 @@ extension Scene {
             }
             guard let f = fn else { continue }
             drawShape(x, y, ang, rad, onW, f)
+            if onW {
+                // the hull's shadow on the water beside it, where the sun puts it
+                let o = castBy(freeboard), ca = cos(ang), sa = sin(ang)
+                if abs(o.x) + abs(o.y) >= 0.5 {
+                    var yy = (y + o.y - rad).rounded(.down)
+                    while yy <= y + o.y + rad {
+                        var xx = (x + o.x - rad).rounded(.down)
+                        while xx <= x + o.x + rad {
+                            let dx = xx - o.x - x, dy = yy - o.y - y
+                            if f(dx * ca + dy * sa, -dx * sa + dy * ca) != nil { plotS(xx, yy, boatShade) }
+                            xx += 1
+                        }
+                        yy += 1
+                    }
+                }
+            }
+            after?()
+            if moving && ty != "seaplane" {
+                let beam: Double = ty == "catamaran" ? 10 : ty == "yacht" || ty == "trawler" ? 7 : ty == "sailboat" || ty == "panga" ? 5 : ty == "ship" ? 13 : 2.5
+                wake(x, y, ang, BOATLEN[ty] ?? 10, ty == "jetski" || ty == "rib" ? 0.4 : 0.28, ty == "yacht" || ty == "ship" ? 34 : ty == "jetski" ? 18 : 22, beam: beam)
+            }
             if lightsOn && !b.beached { let L = BOATLEN[ty] ?? 10; navLights.append((x + cos(ang) * L * 0.35, y + sin(ang) * L * 0.35, ty)) }
         }
 

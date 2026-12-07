@@ -105,11 +105,11 @@ final class SpaceGrid {
 /// How far each boat reaches from its centre: ahead, behind and to each side, sails, oars, outriggers,
 /// bowsprits, motors and wings included (from the shapes Scene.draw gives them).
 let BOATREACH: [String: (fwd: Double, back: Double, side: Double)] = [
-    "sailboat": (9.5, 9.5, 3), "yacht": (15.5, 15.5, 4.5), "catamaran": (16.5, 18, 5.7), "canoe": (14.5, 14.5, 6.7),
+    "sailboat": (9.5, 9.5, 6.4), "yacht": (15.5, 15.5, 4.5), "catamaran": (16.5, 18, 9.4), "canoe": (14.5, 14.5, 6.7),
     "longtail": (14.5, 18.5, 2.1), "panga": (8.5, 10.5, 2.6), "caique": (7.5, 7.5, 2.6), "dhoni": (17.5, 13.5, 3.1),
     "rowboat": (5, 5, 6.1), "kayak": (5, 5, 4.1), "sup": (6.5, 6.5, 4.1), "jetski": (3.5, 3.5, 1.6), "rib": (4.5, 4.5, 2.1),
     "trawler": (11.5, 11.5, 10.1), "ship": (30.5, 30.5, 6.6), "zodiac": (4.5, 4.5, 2.1), "seaplane": (12, 10.5, 13.1),
-    "seaplaneDock": (12, 10.5, 13.1), "windsurf": (4.5, 4.5, 6.6), "kitesurf": (3, 3, 1)]
+    "seaplaneDock": (12, 10.5, 13.1), "windsurf": (4.5, 4.5, 6.6), "kitesurf": (3, 3, 1.6)]
 
 /// A course across the scene: where the centre of a traveller's box is at each column (NaN where it can't go).
 struct Course {
