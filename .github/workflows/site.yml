@@ -43,8 +43,9 @@ jobs:
           ./swiftly init --assume-yes --quiet-shell-followup --skip-install
           . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
           swiftly install --assume-yes --use --post-install-file "$RUNNER_TEMP/post-install.sh" "$SWIFT_VERSION"
-          # the system packages the toolchain needs, if any are missing
-          if [ -s "$RUNNER_TEMP/post-install.sh" ]; then sudo bash "$RUNNER_TEMP/post-install.sh"; fi
+          # the system packages the toolchain needs, if any are missing (with a fresh package index: the runner
+          # image's can be old enough that some of its packages are gone from the mirrors)
+          if [ -s "$RUNNER_TEMP/post-install.sh" ]; then sudo apt-get update -q && sudo bash "$RUNNER_TEMP/post-install.sh"; fi
           swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_SHA256"
           echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
           echo "SWIFTLY_HOME_DIR=${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}" >> "$GITHUB_ENV"
