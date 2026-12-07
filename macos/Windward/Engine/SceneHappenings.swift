@@ -715,7 +715,7 @@ final class Canoe: Happening {
     /// riding surfers coming along the waves near the canoe in the next few seconds
     private func surfersNear() -> Bool {
         for (fi, sf) in h.s.surfers.enumerated() where sf.ride && h.s.riderOn[fi] {
-            for k in 0...10 { let sx = h.s.wrapX(sf.x0 + sf.speed * (h.now.t + Double(k) * 0.5 + sf.ph)); if abs(sx - x) < 12 { return true } }
+            for k in 0...10 { let sx = h.s.rider(fi, h.now.t + Double(k) * 0.5).x; if abs(sx - x) < 12 { return true } }
         }
         return false
     }

@@ -20,6 +20,8 @@ struct Surfer {
     var x0, ph: Double; var board, suit, skin, hair: RGB; var ride: Bool; var speed, vis: Double
     /// waiting for a wave: how far out from the shore their spot in the line-up is (whole pixels; see Lineup)
     var lineup = 0.0
+    /// riding: how many waves sooner than the first rider they go for theirs (see Scene.rider)
+    var go = 0
 }
 /// the black wetsuit most surfers wear (in cold water: see drawSurfer)
 let WETSUIT = RGB(24, 26, 32)
@@ -347,13 +349,25 @@ extension Scene {
             }
             if let sf = placed { surfers.append(sf) }
         }
-        // the waves peel one way, so everyone riding goes that way at one speed, spaced out along the break
+        // the waves peel one way, so everyone riding goes that way at one speed, spaced out along the break. Each
+        // goes for waves of their own: counting along the way they go, each one is a wave further on than the one
+        // behind them (see Scene.rider), so the gap ahead of them only opens up as they go, and back. Where the
+        // count starts over the gap closes instead, by as far as a go takes them, so it's left that much more.
         if let r0 = riders.first {
-            let span = Wd + 90, sp = surfers[r0].speed, n = min(riders.count, Int(span / 24)), slot = span / Double(n)
+            let span = Wd + 90, sp = surfers[r0].speed, rt = rideTiming, extra = abs(sp) * rt.perGo
+            func need(_ n: Int) -> Double {
+                (0..<n).reduce(0.0) { s, k in s + 24 + ((k + 1) % n % rt.K < k % rt.K ? extra : 0) }
+            }
+            var n = riders.count
+            while n > 0 && need(n) > span { n -= 1 }
+            // the room left over, shared out unevenly between the gaps
+            let wts = (0..<n).map { _ in 0.5 + R() }, wsum = wts.reduce(0, +), spare = span - need(n)
+            var at = R() * span
             for (k, i) in riders.enumerated() {
                 if k >= n { surfers[i].vis = 2; continue }
-                surfers[i].speed = sp; surfers[i].ph = 0
-                surfers[i].x0 = Double(k) * slot + R() * (slot - 24)
+                surfers[i].speed = sp; surfers[i].ph = 0; surfers[i].go = k % rt.K
+                surfers[i].x0 = sp < 0 ? -at : at
+                at += 24 + ((k + 1) % n % rt.K < k % rt.K ? extra : 0) + spare * wts[k] / wsum
             }
             surfers.removeAll { $0.vis > 1 }
         }
