@@ -82,6 +82,7 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 <noscript><img class="beach" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward"></noscript>
 <img class="beach" id="still" alt="" hidden>
 <canvas class="beach" id="live" aria-hidden="true" hidden></canvas>
+<canvas class="beach" id="ocean" width="240" height="150" aria-hidden="true" hidden></canvas>
 <div class="shade"></div>
 
 <header class="top">
@@ -107,6 +108,78 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
   <button id="next" aria-label="Next beach">›</button>
 </nav>
 
+<script>
+// Draw the opening water while the live engine loads on its worker.
+const revealBeach = (() => {
+  const ocean = document.getElementById("ocean");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ctx = ocean.getContext("2d");
+  if (!ctx) return;
+
+  const { width, height } = ocean;
+  const frame = ctx.createImageData(width, height);
+  const date = new Date();
+  const hour = date.getHours() + date.getMinutes() / 60;
+  const sun = Math.cos((hour - 13) * Math.PI / 12);
+  const daylight = Math.max(0, Math.min(1, (sun + .15) * 2));
+  const red = 9 + 11 * daylight;
+  const green = 25 + 48 * daylight;
+  const blue = 48 + 87 * daylight;
+  const feather = 12;
+  const swellHeight = 6;
+  // Use the same ordered dither as the live shader to keep the reveal pixel-crisp.
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const edge = new Float32Array(width * height);
+  const swells = Float32Array.from({ length: width }, (_, x) => Math.sin(x / 36) * swellHeight);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const grain = (bayer[(y & 3) * 4 + (x & 3)] + .5) / 16;
+      edge[y * width + x] = y + swells[x] + grain * feather;
+    }
+  }
+
+  let lastFrame = 0, revealStart;
+  const start = performance.now();
+  function draw(now, front) {
+    const time = (now - start) / 1000;
+    for (let y = 0; y < height; y++) {
+      const depth = y / height;
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const p = i * 4;
+        const swell = Math.sin(y / 6 + Math.sin(x / 28 + time * .25) * 1.5 - time * 1.4);
+        const ripples = Math.sin(x / 7 - y / 3 + time * 1.1);
+        const light = Math.floor(2 * swell + ripples + depth * 4)
+          + (swell > .78 && ripples > .25 ? 2 : 0);
+        frame.data[p] = red + light;
+        frame.data[p + 1] = green + light * 2;
+        frame.data[p + 2] = blue + light * 2;
+        frame.data[p + 3] = edge[i] < front ? 0 : 255;
+      }
+    }
+    ctx.putImageData(frame, 0, 0);
+  }
+  function animate(now) {
+    if (revealStart !== undefined) {
+      const progress = (now - revealStart) / 560;
+      if (progress >= 1) {
+        ocean.remove();
+        return;
+      }
+      draw(now, progress * (height + feather + 2 * swellHeight) - swellHeight);
+    } else if (now - lastFrame >= 1000 / 12) {
+      draw(now, -swellHeight);
+      lastFrame = now;
+    }
+    requestAnimationFrame(animate);
+  }
+  draw(start, -swellHeight);
+  ocean.hidden = false;
+  requestAnimationFrame(animate);
+  return () => { revealStart ??= performance.now(); };
+})();
+</script>
+
 <script type="module">
 import { startLive } from "./live/live.js";
 // Browse beaches with the buttons or arrow keys. Stills also advance every eight seconds.
@@ -129,6 +202,7 @@ let live = startLive(canvas, {
   onReady(coast) {
     if (BEACHES[at][0] !== coast) return;
     canvas.hidden = false;
+    revealBeach?.();
     label();
   },
   onFail() {
@@ -145,6 +219,7 @@ function showStill(coast, name) {
     still.src = img.src;
     still.alt = `${name} in Windward`;
     still.hidden = false;
+    revealBeach?.();
     label();
   };
   img.src = `beaches/${coast}.png`;
