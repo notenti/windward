@@ -61,22 +61,6 @@ jobs:
           ls -la "dist/Windward.app/Contents/Resources" "dist/Windward.app/Contents/Resources/Data"
       - name: Zip
         run: cd dist && ditto -c -k --keepParent "Windward.app" "Windward.zip"
-      # a signed release build goes to Apple to be notarized, and the ticket is stapled to the app,
-      # so it opens without Gatekeeper's warning
-      - name: Notarize
-        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release != '' }}
-        env:
-          API_KEY: ${{ secrets.APPSTORE_API_KEY_P8 }}
-          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
-          API_ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
-        run: |
-          if [ -z "${SIGN_IDENTITY:-}" ] || [ -z "$API_KEY" ]; then echo "Not signed with a Developer ID, so not notarized."; exit 0; fi
-          echo "$API_KEY" > "$RUNNER_TEMP/key.p8"
-          xcrun notarytool submit dist/Windward.zip --key "$RUNNER_TEMP/key.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --wait
-          rm "$RUNNER_TEMP/key.p8"
-          xcrun stapler staple dist/Windward.app
-          rm dist/Windward.zip
-          cd dist && ditto -c -k --keepParent "Windward.app" "Windward.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Windward-app-${{ matrix.os }}
@@ -86,7 +70,8 @@ jobs:
   release:
     needs: build
     if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') }}
-    runs-on: ubuntu-latest
+    # a Mac, for Apple's notarytool and stapler
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:
@@ -100,6 +85,44 @@ jobs:
           zip=$(ls artifacts/*/Windward.zip | head -1)
           test -n "$zip" || { echo "No build succeeded, so there is nothing to release."; exit 1; }
           cp "$zip" Windward.zip
+      # The build that's published goes to Apple once to be notarized, and the ticket is stapled to the app, so it
+      # opens without Gatekeeper's warning. Waiting on Apple is retried: a runner can drop its connection meanwhile.
+      - name: Notarize
+        env:
+          API_KEY: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          ditto -x -k Windward.zip unzipped
+          if [ -z "$API_KEY" ] || ! codesign -dv --verbose=2 unzipped/Windward.app 2>&1 | grep -q '^Authority=Developer ID Application'; then
+            echo "Not signed with a Developer ID, so not notarized."; exit 0
+          fi
+          echo "$API_KEY" > "$RUNNER_TEMP/key.p8"
+          auth=(--key "$RUNNER_TEMP/key.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER")
+          field() { python3 -c "import json,sys; print(json.load(sys.stdin).get('$1',''))" 2>/dev/null; }
+          id=""
+          for try in 1 2 3; do
+            id=$(xcrun notarytool submit Windward.zip "${auth[@]}" --output-format json | field id) && [ -n "$id" ] && break
+            echo "Couldn't submit (try $try), trying again"; sleep 20
+          done
+          test -n "$id" || { echo "Couldn't submit to Apple's notary service."; exit 1; }
+          echo "Submission $id"
+          status=""
+          for try in 1 2 3 4 5 6; do
+            xcrun notarytool wait "$id" "${auth[@]}" --timeout 20m || true
+            status=$(xcrun notarytool info "$id" "${auth[@]}" --output-format json | field status) || status=""
+            echo "Status: ${status:-unknown}"
+            [ "$status" = "Accepted" ] || [ "$status" = "Invalid" ] || [ "$status" = "Rejected" ] && break
+            sleep 30
+          done
+          if [ "$status" != "Accepted" ]; then
+            xcrun notarytool log "$id" "${auth[@]}" || true
+            echo "Notarization didn't succeed (${status:-no answer}), so nothing is published."; exit 1
+          fi
+          rm "$RUNNER_TEMP/key.p8"
+          xcrun stapler staple unzipped/Windward.app
+          rm Windward.zip
+          ditto -c -k --keepParent unzipped/Windward.app Windward.zip
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

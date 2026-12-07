@@ -15,8 +15,6 @@ Windward turns your Mac's wallpaper into a living pixel-art beach, seen from abo
 
 1. Download **Windward.zip** below and unzip it.
 2. Drag **Windward.app** into your **Applications** folder.
-3. Open it. Windward isn't notarized by Apple yet, so the first time, macOS will stop it:
-   * **macOS 15 Sequoia and later:** click **Done**, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Windward.
-   * **macOS 13 Ventura and 14 Sonoma:** right-click Windward.app, choose **Open**, then click **Open**.
+3. Open it. The first time, macOS asks if you're sure you want to open an app from the internet: click **Open**.
 
-Needs macOS 13 or later. One universal app runs on Apple silicon and Intel Macs.
+Windward is signed and notarized by Apple. It needs macOS 13 or later, and one universal app runs on Apple silicon and Intel Macs.
