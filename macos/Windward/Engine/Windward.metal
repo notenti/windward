@@ -226,7 +226,15 @@ kernel void windwardKernel(texture2d<float, access::write> target [[texture(0)]]
     if (overS[i] || canopy[i]) shadowK = 0.0;
     if (overS[i]) c = unpackc(overS[i]);
     c = over(c, Lmid[i]);
-    if (canopy[i]) c = unpackc(canopy[i]);
+    if (canopy[i]) {
+        c = unpackc(canopy[i]);
+        // the wind in the leaves: soft gusts roll across the trees, and where one passes a few leaves turn their
+        // paler undersides up for a moment, each on its own clock, so the crowns stir without anything moving
+        const float lt = U[U_leafT];
+        const float gust = precise::sin(float(x) * 0.045 + float(y) * 0.02 - lt * 0.9) * 0.6 + precise::sin(float(x) * 0.013 - float(y) * 0.031 - lt * 0.37) * 0.4;
+        const float ls = lt * 1.3 + fract(float(x) * 0.7548777 + float(y) * 0.5698403), lk = floor(ls);
+        if (gust > 0.25 && hash2(x, y, int(lk) + 977) < U[U_leafAmt] * (gust - 0.25)) c = mixP(c, min(float3(255), c * 1.22 + float3(14, 16, 8)), 0.55 * precise::sin((ls - lk) * M_PI_F));
+    }
     // palm crowns and trunks, in each palm's pose this frame, later palms on top
     for (uint k = palmStart[i]; k < palmStart[i + 1]; k++) {
         const uint p = palmList[k];
