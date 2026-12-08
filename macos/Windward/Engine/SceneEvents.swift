@@ -538,17 +538,24 @@ final class Happenings {
         return [2.5, 5, 7.5].contains { d in let q = o.legAt(L, d); return abs(q.x - p.x) < 3.5 && abs(q.y - p.y) < 3.5 }
     }
     /// Someone of another lot coming or going (who set off first, unless `anyone`) face to face with someone at
-    /// `cur` of `me`, each in the other's way?
-    func headOn(_ cur: P2, _ ahead: [P2], me: Happening, anyone: Bool = false) -> Bool {
+    /// `cur` of `me`, each in the other's way? Where they are, if so.
+    func headOn(_ cur: P2, _ ahead: [P2], me: Happening, anyone: Bool = false) -> P2? {
         for o in outings where o !== me && o.flow && o.stepped && (anyone || o.age > me.age) {
-            for f in o.figures() where ahead.contains(where: { abs($0.x - f.p.x) < 3.5 && abs($0.y - f.p.y) < 3.5 }) && comingAt(cur, o, f) { return true }
+            for f in o.figures() where ahead.contains(where: { abs($0.x - f.p.x) < 3.5 && abs($0.y - f.p.y) < 3.5 }) && comingAt(cur, o, f) { return f.p }
         }
-        return false
+        return nil
     }
     /// Which way to step aside off leg L of `me` (4 pixels either side), if there's room: nil if there isn't.
-    func sideStep(_ me: Happening, _ L: Leg) -> Double? {
+    /// Away from whoever's coming (at `from`) if they're already off to one side, or not at all; face to face,
+    /// everyone keeps to their right, so two stepping aside for each other never step into each other's way
+    /// again. (A side is measured from the way someone's going: +4 is the right of one and the left of anyone
+    /// coming at them.)
+    func sideStep(_ me: Happening, _ L: Leg, from: P2) -> Double? {
         func ok(_ p: P2) -> Bool { let i = cell(p); return walkCost(i, nil) != nil || (s.T[i] == 0 && s.over[i] == 0 && avoidFixed[i] == 0) }
-        for side in R() < 0.5 ? [4.0, -4.0] : [-4.0, 4.0] {
+        _ = R() // (as many draws as ever, so the rest of the beach's day is as it was)
+        let (_, d) = pathAt(L.pl, max(0, L.s)), v = me.legAt(L) - from, off = v.y * d.x - v.x * d.y
+        // (never toward someone already off to one side: that's where they've stepped, out of our way)
+        for side in off < -1 ? [-4.0] : off > 1 ? [4.0] : [4.0, -4.0] {
             var M = L; M.side = side
             if [0.0, 2.5, 5, 7.5].allSatisfy({ ok(me.legAt(M, $0)) }) { return side }
         }
@@ -1289,7 +1296,7 @@ class Happening {
                     legs[j].waited += n.dt
                     // face to face with someone coming the other way: whoever set off later steps out of the
                     // other's way (or, if they can't, the other does, after a moment)
-                    if flow && L.side == 0 && L.s >= 0 && h.headOn(cur, ahead, me: self, anyone: legs[j].waited > 2), let side = h.sideStep(self, L) { legs[j].sideTo = side }
+                    if flow && L.side == 0 && L.s >= 0, let them = h.headOn(cur, ahead, me: self, anyone: legs[j].waited > 2), let side = h.sideStep(self, L, from: them) { legs[j].sideTo = side }
                     continue
                 }
             }
