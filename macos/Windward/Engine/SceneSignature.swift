@@ -1064,7 +1064,12 @@ final class HonuWatch: Happening {
                 if !ok { continue }
                 let n2 = 2 + Int(h.R() * 3)
                 let base = Array(pts[0...min(pts.count - 1, wet + 2)]) + line
-                let ways = (0..<n2).map { j in h.path(base.map { $0 + P2(Double(j % 2 == 0 ? j / 2 : -(j + 1) / 2), 0) }) }
+                var ways: [PathLine] = []
+                for j in 0..<n2 {
+                    let dx: Int = j % 2 == 0 ? j / 2 : -(j + 1) / 2
+                    let off = P2(Double(dx), 0)
+                    ways.append(h.path(base.map { (q: P2) -> P2 in q + off }))
+                }
                 return HonuWatch(h, k, ci, ways)
             }
         }
