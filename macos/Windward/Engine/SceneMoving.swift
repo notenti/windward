@@ -74,6 +74,25 @@ extension Scene {
     /// the cliff diver's rock (it needs no randomness, so it's found before anything takes the water below it)
     func findDiver() {
         let Wd = Double(W)
+        // "diver": [x, y] puts the diver's rock near that place in the view (fractions of its width and height):
+        // the edge of the land there with deep water straight off it, whichever way it faces
+        if site != nil, let fx = B["diver"][0].num, let fy = B["diver"][1].num {
+            let hint = P2(fx * Wd, fy * Double(H))
+            var best: (P2, P2, Double)? = nil
+            let dirs = [P2(-1, 0), P2(1, 0), P2(0, -1), P2(0, 1)]
+            func t(_ p: P2) -> UInt8? { let x = Int(p.x), y = Int(p.y); return x >= 0 && y >= 0 && x < W && y < H ? T[y * W + x] : nil }
+            for y in max(2, Int(hint.y) - 60)...min(H - 3, Int(hint.y) + 60) { for x in max(2, Int(hint.x) - 60)...min(W - 3, Int(hint.x) + 60) {
+                let p = P2(Double(x), Double(y)), here = T[y * W + x]
+                guard here == 2 || here == 3 || here == 4 else { continue }
+                let d = Num.hypot(p.x - hint.x, p.y - hint.y)
+                if let b = best, b.2 <= d { continue }
+                for dir in dirs where [1.0, 3, 6, 10, 13].allSatisfy({ t(p + dir * $0) == 0 }) && [1.0, 3].allSatisfy({ t(p - dir * $0).map { $0 >= 2 && $0 <= 4 } ?? false }) {
+                    best = (p, dir, d); break
+                }
+            } }
+            if let b = best { diver = b.0; diverDir = b.1 }
+            return
+        }
         if site != nil && B["diver"].truthy {
             var best: P2? = nil
             var y = 12
@@ -110,7 +129,10 @@ extension Scene {
             // moored at the pier: touching it, never through it or another boat
             else if !markBoat(sea, b.type, b.x, b.y, b.ang, gap: 0) { b.skip = true }
         }
-        if let dv = diver { sea.mark(Box(x0: dv.x - 8, y0: dv.y - 17, x1: dv.x + 8, y1: dv.y - 3)) }
+        if let dv = diver {
+            if diverDir == P2(0, -1) { sea.mark(Box(x0: dv.x - 8, y0: dv.y - 17, x1: dv.x + 8, y1: dv.y - 3)) }
+            else { let w = dv + diverDir * 10; sea.mark(Box(x0: w.x - 7, y0: w.y - 7, x1: w.x + 7, y1: w.y + 7)) }
+        }
         let sz = surfZone
         rideOK = [Bool](repeating: false, count: W)
         if (Pe["surfers"].num ?? 0) > 0 {
@@ -471,7 +493,20 @@ extension Scene {
             courses.append(route(sand, { self.shoreAt($0) + wk.off }, box, away: 1, maxShift: 24 * FQ))
             walkers[i].course = courses.count - 1
         }
-        if let dv = diver, site != nil {
+        if let dv = diver, site != nil, diverDir != P2(0, -1) {
+            // (a diver put somewhere in particular: the torches back from the edge along the top of their rock,
+            // chosen without drawing on the beach's random numbers)
+            let back = diverDir * -1, side = P2(-diverDir.y, diverDir.x)
+            var k = 0.0
+            while k < 300 && rockTorches.count < 5 {
+                let u = Noise.hash2(k, 1, sd + 71), v = Noise.hash2(k, 2, sd + 71)
+                let p = P2(Num.round(dv.x + back.x * (3 + u * 22) + side.x * (v - 0.5) * 30), Num.round(dv.y + back.y * (3 + u * 22) + side.y * (v - 0.5) * 30))
+                k += 1
+                guard inB(p.x, p.y) else { continue }
+                let i = Int(p.y) * W + Int(p.x), t = T[i]
+                if (t == 2 || t == 3 || t == 4) && occ[i] == 0 && over[i] == 0 && !rockTorches.contains(where: { Num.hypot($0.x - p.x, $0.y - p.y) < 6 }) { rockTorches.append(p) }
+            }
+        } else if let dv = diver, site != nil {
             var k = 0
             while k < 200 && rockTorches.count < 3 {
                 let x = Num.round(dv.x + range(-14, 14)), y = Num.round(dv.y + range(2, 16))
@@ -479,7 +514,7 @@ extension Scene {
                 k += 1
             }
         }
-        if diver != nil && !shapes.isEmpty {
+        if diver != nil && !shapes.isEmpty && diverDir == P2(0, -1) {
             var k = 0
             while k < 60 && rockTorches.count < 4 {
                 let sh = shapes[0]
@@ -654,7 +689,8 @@ extension Scene {
             else if l.window { add(l.x, l.y + 1, RGB(255, 190, 110), 0.6, 8) }
             else { add(l.x, l.y, RGB(255, 204, 130), 0.85, 10) }
         }
-        for p in torches + rockTorches { add(p.x, p.y - 1, RGB(255, 156, 70), 1, 11, fire: true) }
+        // (the rock's torches are lit one by one at the torch dive: their light is drawn as they are)
+        for p in torches + (torchCeremony ? [] : rockTorches) { add(p.x, p.y - 1, RGB(255, 156, 70), 1, 11, fire: true) }
         for p in firepits { add(p.x, p.y - 1, RGB(255, 146, 60), 1.5, 18, fire: true) }
         if let lh = lighthouse { add(lh.x, lh.y, RGB(255, 240, 200), 1.1, 14) }
         for p in streetLamps { add(p.x, p.y, RGB(255, 210, 150), 0.75, 14) }

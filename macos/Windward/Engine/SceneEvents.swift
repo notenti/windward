@@ -40,6 +40,8 @@ struct Pens {
     let own: (String) -> Void
     /// what's drawn next isn't anything solid (spray, flotsam): nothing to keep out of anyone's way
     let free: () -> Void
+    /// light given off (a flame, a screen): drawn over the frame after the night's darkened it
+    var glow: (Double, Double, RGB, Double) -> Void = { _, _, _, _ in }
 }
 
 fileprivate struct MinHeap {
@@ -76,7 +78,9 @@ final class Happenings {
     func range(_ a: Double, _ b: Double) -> Double { a + R() * (b - a) }
 
     struct Now { var t = 0.0, dt = 0.0, hour = 12.0, crowd = 1.0, walkers = 1.0, surfers = 1.0, lights = 0.0, trend = 0.0, amt = 0.3
-        var wind = 0.0, tide = 0.0, rain = 0.0, fog = 0.0, clouds = 0.0, sv = P2(0, 0) }
+        var wind = 0.0, tide = 0.0, rain = 0.0, fog = 0.0, clouds = 0.0, sv = P2(0, 0), showIn = Double.nan
+        /// the month (1–12) and day of the week (Sunday 0), where they're known (0 and -1 where not)
+        var month = 0, weekday = -1 }
     private(set) var now = Now()
 
     /// Each towel: 0 out as the crowd says; 1 put away (not here yet, or packed up and gone); 2 out whatever the
@@ -117,6 +121,8 @@ final class Happenings {
     /// at most this many towels' people coming or going at once; any more waiting than this just come or go
     /// (more on a beach with room for more)
     var flowAtOnce: Int { max(6, mode.count / 20) }
+    /// at most this many everyday happenings (a game of catch, a dip) at once
+    var everydayAtOnce: Int { min(6, max(3, mode.count / 15)) }
     var flowBacklog: Int { max(10, mode.count / 8) }
     /// towels with nowhere near to swim from (by a pool, say), whose people lie on them whoever they are
     var lounging = Set<Int>()
@@ -139,6 +145,8 @@ final class Happenings {
     var pitch: [Int: Double] = [:]
     var nextVisit = 0.0, nextVisitTry = 0.0, visitNoWay: [Visit: Int] = [:], visitBlocked: [Visit: Double] = [:]
     private var notBefore: [String: Double] = [:]
+    /// the torch dive's been tonight (see keepTorches)
+    var torchDone = false
     /// whether the castles standing at the start have been put out (see standingCastles)
     private var castlesSet = false
     /// for a look at one: start this kind at the next look, whatever the moment
@@ -174,10 +182,11 @@ final class Happenings {
         // whether the beach is filling up or emptying: the crowd against where it was a few minutes ago
         crowdSlow = crowdSlow < 0 ? live.crowd : crowdSlow + (live.crowd - crowdSlow) * min(1, dt / 300)
         now = Now(t: t, dt: dt, hour: live.hour, crowd: live.crowd, walkers: live.walkers, surfers: live.surfers, lights: live.lights, trend: live.crowd - crowdSlow, amt: live.amt,
-                  wind: live.wind, tide: live.tide, rain: live.rain, fog: live.fog, clouds: live.clouds, sv: P2(live.sv.x, live.sv.y))
+                  wind: live.wind, tide: live.tide, rain: live.rain, fog: live.fog, clouds: live.clouds, sv: P2(live.sv.x, live.sv.y), showIn: live.showIn, month: live.month, weekday: live.weekday)
         // a new day: whatever was left out overnight has gone
         if live.hour < 4 && outings.isEmpty && (!parked.isEmpty || mode.contains { $0 != 0 }) { reset() }
         tidy()
+        keepTorches()
         if !castlesSet { standingCastles() }
         outings = outings.filter { o in
             o.stepped = true
@@ -382,20 +391,28 @@ final class Happenings {
 
     /// A kind of happening: how long it waits before it can come round again (at random between the two),
     /// whether it's big (draws the eye: never two at once), how much the moment suits it (0: not at all), and
-    /// how to start one (none, if there's nowhere for it just now).
-    struct Kind { let name: String; let gap: (Double, Double); let big: Bool; let weight: (Happenings) -> Double; let make: (Happenings) -> Happening? }
+    /// how to start one (none, if there's nowhere for it just now). A `local` kind belongs to particular beaches
+    /// and happens only where the coast lists it.
+    struct Kind { let name: String; let gap: (Double, Double); let big: Bool; let weight: (Happenings) -> Double; let make: (Happenings) -> Happening?; var local = false
+        /// one of the everyday things people get up to (a game of catch, a dip): counted apart from the rest
+        var everyday = false }
     lazy var kinds: [Kind] = Happenings.allKinds()
 
     private func ready(_ kind: String) -> Bool { now.t >= notBefore[kind, default: 0] }
+    /// How much more (or less) this beach goes in for a kind than anywhere else: the coast's "happenings" (1 for
+    /// a kind it doesn't list, or 0 for a local one: those happen only where they're listed)
+    func local(_ K: Kind) -> Double { s.B["happenings"][K.name].num ?? (K.local ? 0 : 1) }
 
     /// Is now the moment for something? Weigh up each kind that could happen, and perhaps start one.
     private func look() {
         // to begin with, each kind is some way into its wait, so they don't all come at once
-        if notBefore.isEmpty { for k in kinds { notBefore[k.name] = now.t + R() * k.gap.0 } }
+        // (a beach's own, which mostly keep to their hour of the day, not long after it comes round)
+        if notBefore.isEmpty { for k in kinds { notBefore[k.name] = now.t + R() * (k.local ? min(k.gap.0, 60) : k.gap.0) } }
         if let f = Happenings.force { Happenings.force = nil; start(f); return }
-        if outings.filter({ !$0.flow && !$0.lingering }).count >= 3 { return }
+        // (at most three things going on at once, and a few everyday ones besides, more on a bigger beach)
+        let small = outings.filter { $0.everyday }.count, rest = outings.filter { !$0.flow && !$0.lingering && !$0.everyday }.count
         let bigOn = outings.contains { $0.big }
-        let options = kinds.filter { ready($0.name) && !(bigOn && $0.big) }.map { ($0.name, $0.weight(self)) }.filter { $0.1 > 0 }
+        let options = kinds.filter { ready($0.name) && !(bigOn && $0.big) && ($0.everyday ? small < everydayAtOnce : rest < 3) }.map { ($0.name, $0.weight(self) * local($0)) }.filter { $0.1 > 0 }
         let tot = options.reduce(0) { $0 + $1.1 }
         // most looks find nothing worth starting
         var r = R() * max(tot, 1.6)
@@ -1176,6 +1193,8 @@ class Happening {
     /// it's there, but nothing's going on with it (a sandcastle standing): it doesn't count as something
     /// happening, for the director
     var lingering: Bool { false }
+    /// one of the everyday things people get up to, not a story of its own (see SceneEveryday)
+    var everyday: Bool { false }
     var since = 0.0
     /// who's in it, and the ways they're walking
     var party: [Beachgoer] = []
@@ -1727,7 +1746,13 @@ final class Outing: Happening {
             // the canopy, opening out from the pole, with its shadow cast up on its pole's height
             let r = max(1.5, u.r * Colour.clamp((open - 0.2) / 0.8, 0, 1))
             var y = -r.rounded(.up)
-            while y <= r { var x = -r.rounded(.up); while x <= r { if x * x + y * y <= r * r { put(u.cx + x + sv.x * 0.8, u.cy + y + sv.y * 0.8, SHADOW, sh) }; x += 1 }; y += 1 }
+            // (only where it falls clear of the canopy: the shade darkens whatever's at a pixel, the canopy too,
+            // and under the canopy the sand's out of sight anyway)
+            let o = P2(sv.x * 0.8, sv.y * 0.8)
+            while y <= r { var x = -r.rounded(.up); while x <= r {
+                let qx = x + o.x, qy = y + o.y
+                if x * x + y * y <= r * r && qx.rounded() * qx.rounded() + qy.rounded() * qy.rounded() > r * r { put(u.cx + qx, u.cy + qy, SHADOW, sh) }
+                x += 1 }; y += 1 }
             for p in canopy(u, r) { above(u.cx + p.x, u.cy + p.y, p.c, 1) }
             above(u.cx, u.cy, pole, 1)
         }

@@ -125,6 +125,12 @@ final class Scene {
     lazy var lineupShort: [[(Int, Int)]] = Lineup.footprint(self.surferLooks, long: false)
     lazy var lineupLong: [[(Int, Int)]] = Lineup.footprint(self.surferLooks, long: true)
     var poolSwimmers: [PoolSwimmer] = [], diver: P2? = nil, rockTorches: [P2] = []
+    /// where the cliff diver lights the torches at sunset and dives once (the torch dive, see SceneSignature),
+    /// rather than diving all day long: how many of the rock's torches are lit just now
+    var torchLit = Int.max
+    /// which way the diver dives from the edge of their rock (to the water)
+    var diverDir = P2(0, -1)
+    var torchCeremony: Bool { B["happenings"]["torchdive"].truthy }
     /// street lamps along the roads and the promenade, lit after dark
     var streetLamps: [P2] = []
     // the caustic grid, the swell's shoreline (see swellShore), the cloud and fog fields

@@ -60,6 +60,10 @@ struct LiveInputs {
     var hour = 12.0, lights = 0.0, crowd = 1.0, walkers = 1.0, surfers = 1.0, tide = 0.0, wind = 0.0
     /// the month (1–12), for the animals that are only here part of the year; 0 when it isn't known (all are here)
     var month = 0
+    /// the day of the week (Sunday 0); -1 when it isn't known
+    var weekday = -1
+    /// hours until tonight's fireworks (less than 0 once they've started; nan: none tonight)
+    var showIn = Double.nan
     var fog = 0.0, clouds = 0.0, rain = 0.0, grey = 0.0, dark = 1.0
     var glint = 0.0, glintC = RGB(255, 255, 255), amt = 0.3, sv = RGB(0, 0, 0)
     /// the sky on the water: an all-over tint and the reflected path toward the sun (or moon), in glintC
@@ -674,8 +678,24 @@ extension Scene {
                 // carving up and down the face as they go: the board swings toward the beach and back up
                 let dir = sgn(sf.speed), phi = t * 0.8 + sf.x0 * 0.37, h = rs.h + rs.crest * dir * 0.28 * sin(phi)
                 let y = sh - dvert + 0.5 - rs.crest * cos(phi) * 1.1
-                if rs.pose != .ride {
+                // where they bodyboard the shorebreak ("bodyboard": the share of the riders), some ride it lying
+                // on a bodyboard, kicking, in the whitewater (which and who's fixed by where they set off)
+                let bb = B["bodyboard"].num ?? 0, boogie = bb > 0 && Noise.hash2(Double(fi), sf.x0, 77) < bb
+                if rs.pose != .ride && !boogie {
                     drawSurfer(sf, x, y, h, .sit, Int((t * 0.8 + sf.x0).rounded(.down)), 1)
+                    continue
+                }
+                if boogie {
+                    let fr = Int((t * 4 + sf.x0).rounded(.down))
+                    for (dx, dy, p) in swimLooks.pixels(.board, heading: h, frame: fr) {
+                        let (c, a) = SwimSprite.colour(p, skin: sf.skin, hair: sf.hair, suit: sf.suit, board: sf.board)
+                        plotW(Num.round(x) + Double(dx), Num.round(y) + Double(dy), c, a)
+                    }
+                    let tf = (t * 10).rounded(.down), fx = cos(h), fy = sin(h)
+                    for k in 2..<7 {
+                        let j = (Noise.hash2(Double(k), tf, 3) - 0.5) * (1 + Double(k) * 0.4)
+                        if rs.pose == .ride { plotF(x - fx * Double(k) - fy * j, y - fy * Double(k) + fx * j, foam, (0.95 - Double(k) * 0.1) * (0.5 + 0.5 * rs.crest)) }
+                    }
                     continue
                 }
                 drawSurfer(sf, x, y, h, .ride, Int((t * 2.5 + sf.x0).rounded(.down)), -dir)
@@ -1195,7 +1215,8 @@ extension Scene {
         // (whatever opacity a happening works out, it's kept to 0...1, and nothing's drawn at 0)
         let pens = Pens(plot: { if $3 > 0 { plot($0, $1, $2, min(1, $3)) } }, plotW: { if $3 > 0 { plotW($0, $1, $2, min(1, $3)) } },
                         towel: { x, y, c, a in let X = Num.round(x), Y = Num.round(y); if a > 0 && X >= 0 && Y >= 0 && X < Wd && Y < Hd { gp.towels.put(Int(Y) * self.W + Int(X), c, min(1, a)) } },
-                        own: { own($0, 0) }, free: { who = -1 })
+                        own: { own($0, 0) }, free: { who = -1 },
+                        glow: { x, y, c, a in let X = Num.round(x), Y = Num.round(y); if a > 0 && X >= 0 && Y >= 0 && X < Wd && Y < Hd { gp.lights.put(Int(Y) * self.W + Int(X), c, min(1, a)) } })
         if let hp {
             hp.step(t, live)
             hp.draw(t, pens)
@@ -1532,11 +1553,15 @@ extension Scene {
                 k += 1
             }
         }
+        // (the torches the diver lights at sunset burn from then on, before the rest of the lights come on)
+        if torchCeremony && live.lights > 0.12 {
+            for (k, p) in rockTorches.enumerated() { plot(p.x, p.y, RGB(90, 60, 34)); if k < torchLit { flame(p.x, p.y); reflect(p.x, p.y, RGB(255, 170, 80), 7, 0.5) } }
+        }
         if lightsOn {
             for p in torches { flame(p.x, p.y) }
-            for p in rockTorches { plot(p.x, p.y, RGB(90, 60, 34)); flame(p.x, p.y) }
+            if !torchCeremony { for p in rockTorches { plot(p.x, p.y, RGB(90, 60, 34)); flame(p.x, p.y) } }
             for p in firepits { flame(p.x, p.y, 2) }
-            for p in torches + rockTorches { reflect(p.x, p.y, RGB(255, 170, 80), 7, 0.5) }
+            for p in torches + (torchCeremony ? [] : rockTorches) { reflect(p.x, p.y, RGB(255, 170, 80), 7, 0.5) }
             for p in streetLamps { plot(p.x, p.y, RGB(255, 236, 180)); glow(p.x, p.y, RGB(255, 214, 150), 2, night ? 0.7 : 0.35) }
             for l in villaLights {
                 if l.window && !l.on { continue }
@@ -1564,7 +1589,7 @@ extension Scene {
                 }
                 plot(lh.x, lh.y, RGB(255, 250, 210)); glow(lh.x, lh.y, RGB(255, 240, 190), 4, 1); reflect(lh.x, lh.y, RGB(255, 240, 190), 14, 0.5)
             }
-            if let dv = diver {
+            if let dv = diver, !torchCeremony {
                 let cyc = Num.mod(t, 12)
                 if cyc < 7 { plot(dv.x, dv.y, RGB(120, 70, 45)); plot(dv.x, dv.y - 1, RGB(30, 24, 20)) }
                 else if cyc < 8 { plot(dv.x, dv.y - (cyc - 7) * 10, RGB(120, 70, 45)) }

@@ -32,14 +32,17 @@ extension Happenings {
             Kind(name: "gust", gap: (240, 720), big: false, weight: { h in h.daytime && h.now.crowd > 0.2 ? 0.6 * h.now.wind : 0 },
                  make: { h in (h.R() < 0.6 ? Blowaway.make(h) : nil) ?? Gust.make(h) }),
             Kind(name: "squall", gap: (2400, 6000), big: true, weight: { h in h.daytime && h.rainy && h.now.rain < 0.05 && h.now.fog < 0.1 ? 0.12 : 0 }, make: Squall.make),
-            Kind(name: "honu", gap: (900, 2400), big: false, weight: { h in h.turtles && h.now.lights < 0.6 ? 0.2 : 0 }, make: Honu.make),
+            Kind(name: "honu", gap: (900, 2400), big: false, weight: { h in h.turtles && h.now.lights < 0.6 ? (h.now.hour > 15 ? 0.4 : 0.2) : 0 }, make: Honu.make),
             Kind(name: "rescue", gap: (900, 2700), big: true, weight: { h in h.daytime && h.s.lifeguard != nil && h.now.crowd > 0.3 ? 0.15 : 0 }, make: Rescue.make),
             Kind(name: "canoe", gap: (1200, 3000), big: true, weight: { h in h.hawaiian && h.daytime && h.now.hour > 7 && h.now.hour < 17.5 ? 0.2 : 0 }, make: Canoe.make),
             Kind(name: "castle", gap: (600, 1500), big: false, weight: { h in h.daytime && h.now.crowd > 0.3 ? 0.25 : 0 }, make: Sandcastle.make),
             Kind(name: "fisher", gap: (1500, 3600), big: false,
                  weight: { h in h.warm && h.now.lights < 0.5 && (h.now.hour < 10 || h.now.hour > 16) ? 0.3 : 0 }, make: Fisher.make),
+            Kind(name: "catch", gap: (40, 150), big: false, weight: { h in h.daytime && h.now.crowd > 0.15 && h.now.rain < 0.05 ? 0.7 : 0 }, make: Catch.make, everyday: true),
+            Kind(name: "dip", gap: (30, 120), big: false,
+                 weight: { h in h.daytime && h.now.crowd > 0.15 && h.now.hour > 8.5 && h.now.hour < 18 && h.now.rain < 0.05 ? 0.8 : 0 }, make: Splash.make, everyday: true),
             Kind(name: "helicopter", gap: (900, 2400), big: true, weight: { h in h.hawaiian && h.daytime ? 0.2 : 0 }, make: Heli.make),
-        ]
+        ] + signatureKinds()
     }
 
     var daytime: Bool { now.lights < 0.3 }
