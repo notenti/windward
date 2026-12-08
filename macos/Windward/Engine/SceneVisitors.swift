@@ -40,7 +40,8 @@ extension Happenings {
         for (i, tr) in s.trucks.enumerated() {
             for (k, p) in tr.q.enumerated() { out.append((Visit(kind: 1, i: i, k: k), p.3, P2(tr.x + 7, tr.y + 4 + Double(k) * 2 + (k > 1 ? 1 : 0)), Rect(x: tr.x, y: tr.y, w: 12, h: 14))) }
         }
-        for (i, tb) in s.baskers.enumerated() { if let f = tb.fans { out.append((Visit(kind: 2, i: i, k: 0), f.5, P2(tb.x + 8, tb.y + 5), Rect(x: tb.x - 5, y: tb.y - 5, w: 16, h: 12))) } }
+        // (the turtle watchers stand off to its side: their ground stops short of the turtle, whichever way it lies)
+        for (i, tb) in s.baskers.enumerated() { if let f = tb.fans { out.append((Visit(kind: 2, i: i, k: 0), f.5, P2(tb.x + 8, tb.y + 5), Rect(x: tb.x + 6, y: tb.y - 5, w: 6, h: 12))) } }
         for (i, st) in s.seats.enumerated() { out.append((Visit(kind: 3, i: i, k: 0), st.vis, P2(st.x + 1, st.y + 3), st.ground)) }
         for (i, tr) in s.trucks.enumerated() {
             // (wanted only once the beach is busier than it takes for someone to be queueing: that's who sits down)
