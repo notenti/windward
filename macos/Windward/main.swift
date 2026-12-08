@@ -96,7 +96,7 @@ final class Display: @unchecked Sendable {
 
     /// What the window last heard about, so it hears only about changes: the text in the corner changes
     /// once a minute, and nothing else the window shows changes between places.
-    private var told: (w: Int, h: Int, hud: String?, place: String, conditions: String)?
+    private var told: (w: Int, h: Int, hud: Engine.Hud?, place: String, conditions: String)?
 
     func draw(nowMs: Double) {
         guard let e = engine else { return }
@@ -202,7 +202,7 @@ final class WallpaperWindow: NSWindow {
     private(set) var display: Display!
     /// What shows the scene: a Metal layer the GPU draws into, one drawable pixel per art pixel.
     private let metal = CAMetalLayer()
-    private let hudLabel = NSTextField(labelWithString: "")
+    private let hudView = HudView()
     /// What this display shows, from its latest frame, for the menu. Empty until the first frame.
     private(set) var place = "", conditions = ""
     /// Called once, when the shore first covers this display.
@@ -237,13 +237,8 @@ final class WallpaperWindow: NSWindow {
         metal.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
         metal.isHidden = true
         view.layer?.addSublayer(metal)
-        hudLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        hudLabel.textColor = NSColor(srgbRed: 0.92, green: 0.95, blue: 0.94, alpha: 1)
-        hudLabel.wantsLayer = true
-        hudLabel.layer?.backgroundColor = NSColor(srgbRed: 0.04, green: 0.07, blue: 0.08, alpha: 0.72).cgColor
-        hudLabel.layer?.cornerRadius = 6
-        hudLabel.isHidden = true
-        view.addSubview(hudLabel)
+        hudView.isHidden = true
+        view.addSubview(hudView)
         contentView = view
 
         display = Display(metal: metal, deliver: { [weak self] frame in
@@ -311,19 +306,93 @@ final class WallpaperWindow: NSWindow {
             backgroundColor = NSColor(srgbRed: 0x0b / 255.0, green: 0x12 / 255.0, blue: 0x14 / 255.0, alpha: 1)
             onFirstFrame?() // after `place`, which the welcome and the menu show
         }
-        if let text = f.hud {
-            if hudLabel.stringValue != text { hudLabel.stringValue = text }
+        if let hud = f.hud {
+            hudView.show(hud)
             // keep clear of the Dock and the menu bar: the corner of the screen's visible area, not of the screen.
-            // Set the frame only when it moves: any change to it lays out and redraws the text.
+            // Set the frame only when it moves: any change to it lays out and redraws the card.
             let visible = screen?.visibleFrame ?? frame
-            let fit = hudLabel.cell?.cellSize ?? hudLabel.fittingSize
+            let fit = hudView.fittingSize
             let want = NSRect(x: visible.minX - frame.minX + 16, y: visible.minY - frame.minY + 16,
-                              width: ceil(fit.width) + 16, height: ceil(fit.height) + 12)
-            if hudLabel.frame != want { hudLabel.frame = want }
-            if hudLabel.isHidden { hudLabel.isHidden = false }
-        } else if !hudLabel.isHidden {
-            hudLabel.isHidden = true
+                              width: ceil(fit.width), height: ceil(fit.height))
+            if hudView.frame != want { hudView.frame = want }
+            if hudView.isHidden { hudView.isHidden = false }
+        } else if !hudView.isHidden {
+            hudView.isHidden = true
         }
+    }
+}
+
+// MARK: - Conditions card
+
+/// The card in the corner of the desktop: the beach in medium type, its area below in a softer white, then
+/// a row of chips, each a few words, most with an SF Symbol (see Engine.Hud).
+@MainActor
+final class HudView: NSView {
+    private static let ink = NSColor(srgbRed: 0.93, green: 0.95, blue: 0.95, alpha: 1)
+    private let stack = NSStackView()
+    private var shown: Engine.Hud?
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.04, green: 0.07, blue: 0.08, alpha: 0.66).cgColor
+        layer?.cornerRadius = 12
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 0.5
+        layer?.borderColor = NSColor(white: 1, alpha: 0.14).cgColor
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 1
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        // the padding as constraints: a stack's own edge insets don't count towards its fitting width
+        NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+                                     stack.topAnchor.constraint(equalTo: topAnchor, constant: 11), stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12)])
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Rebuilds the card only when what it says has changed.
+    func show(_ hud: Engine.Hud) {
+        guard hud != shown else { return }
+        shown = hud
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let title = label(hud.title, size: 15, weight: .medium, alpha: 1)
+        let subtitle = label(hud.subtitle, size: 12, weight: .regular, alpha: 0.66)
+        let chips = NSStackView(views: hud.chips.map(chip))
+        chips.orientation = .horizontal
+        chips.spacing = 6
+        for v in [title, subtitle, chips] { stack.addArrangedSubview(v) }
+        stack.setCustomSpacing(10, after: subtitle)
+        layoutSubtreeIfNeeded()
+    }
+
+    private func label(_ s: String, size: CGFloat, weight: NSFont.Weight, alpha: CGFloat) -> NSTextField {
+        let l = NSTextField(labelWithString: s)
+        l.font = .systemFont(ofSize: size, weight: weight)
+        l.textColor = HudView.ink.withAlphaComponent(alpha)
+        return l
+    }
+
+    private func chip(_ c: Engine.Hud.Chip) -> NSView {
+        var views: [NSView] = []
+        if let symbol = c.symbol {
+            let icon = NSImageView()
+            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
+            icon.contentTintColor = HudView.ink
+            views.append(icon)
+        }
+        views.append(label(c.text, size: 12, weight: .regular, alpha: 1))
+        let row = NSStackView(views: views)
+        row.orientation = .horizontal
+        row.spacing = 4
+        row.edgeInsets = NSEdgeInsets(top: 3, left: c.symbol == nil ? 8 : 7, bottom: 3, right: 8)
+        row.wantsLayer = true
+        row.layer?.backgroundColor = NSColor(white: 1, alpha: 0.10).cgColor
+        row.layer?.cornerRadius = 6
+        row.layer?.cornerCurve = .continuous
+        return row
     }
 }
 
@@ -583,7 +652,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(header("Watch"))
         let hud = item("Show conditions on the desktop", #selector(toggleHUD(_:)), nil, Settings.hud)
         hud.image = NSImage(systemSymbolName: "text.below.photo", accessibilityDescription: nil)
-        hud.toolTip = "The beach, the light, weather, sunrise and sunset, the crowd and the tide, in the corner of the desktop"
+        hud.toolTip = "The beach, the light and weather, the crowd and the tide, in the corner of the desktop"
         menu.addItem(hud)
         let pause = item(userPaused ? "Resume" : "Pause", #selector(togglePause(_:)), nil, false)
         pause.image = NSImage(systemSymbolName: userPaused ? "play.circle" : "pause.circle", accessibilityDescription: nil)

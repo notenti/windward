@@ -19,10 +19,17 @@ final class Engine: @unchecked Sendable {
     /// drawables and command buffers are autoreleased, and a queue that never drains keeps them alive.
     static let queue = DispatchQueue(label: "windward.engine", qos: .utility, autoreleaseFrequency: .workItem)
 
+    /// The conditions card in the corner of the desktop: the beach, its area, and a few chips with an SF Symbol each.
+    struct Hud: Equatable {
+        struct Chip: Equatable { var symbol: String?; var text: String }
+        var title: String, subtitle: String
+        var chips: [Chip]
+    }
+
     struct Frame {
         let width: Int, height: Int
-        let hud: String?
-        /// What's showing, for the menu: "Waimea Bay · North Shore · Oʻahu" and "Clear · Golden hour · Sunset 5:02 PM".
+        let hud: Hud?
+        /// What's showing, for the menu: "Waimea Bay · North Shore · Oʻahu" and "Golden hour · Cloudy", the same light and sky as the conditions card.
         var place = "", conditions = ""
     }
 
@@ -98,26 +105,6 @@ final class Engine: @unchecked Sendable {
     var busy: Bool { pending != nil }
     func resume() { lastNow = -1 }
 
-    /// Times in the user's own format (12- or 24-hour, as set in System Settings). Only used on `queue`.
-    private static let timeFormat: DateFormatter = {
-        let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .short; return f
-    }()
-    /// Every frame names a time (the sunset, for the menu), so each minute's text is kept once made. They're
-    /// made afresh each hour (the day, and with it a change of clocks, may have turned) and whenever the
-    /// user's region or clock settings change.
-    private static var clockTexts: [Int: String] = [:], clockTextsHour = -1.0
-    private static let localeWatch: NSObjectProtocol = NotificationCenter.default.addObserver(
-        forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: nil) { _ in Engine.queue.async { Engine.clockTexts = [:] } }
-    private static func clockText(_ h: Double) -> String {
-        _ = localeWatch
-        let minutes = Int((Num.mod(h, 24) * 60).rounded(.down))
-        let hourNow = (Date().timeIntervalSince1970 / 3600).rounded(.down)
-        if hourNow != clockTextsHour { clockTexts = [:]; clockTextsHour = hourNow }
-        if let t = clockTexts[minutes] { return t }
-        let t = timeFormat.string(from: Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(minutes * 60)))
-        clockTexts[minutes] = t
-        return t
-    }
     /// The time of day the light is nearest, by name ("Golden hour").
     private static var lightNames: [String: String] = [:]
     private static func lightName(_ i: LiveInfo) -> String {
@@ -128,16 +115,21 @@ final class Engine: @unchecked Sendable {
         return n
     }
 
-    private func hudText(_ i: LiveInfo) -> String {
+    private static let skySymbols = ["Clear": "sun.max", "Partly cloudy": "cloud.sun", "Cloudy": "cloud", "Overcast": "smoke",
+                                     "Fog": "cloud.fog", "Rain": "cloud.rain", "Storm": "cloud.bolt.rain"]
+    private func hud(_ i: LiveInfo) -> Hud {
         let tide = i.tide > 0.33 ? "High tide" : i.tide < -0.33 ? "Low tide" : "Mid tide"
-        let crowd = i.crowd < 0.08 ? "Empty beach" : i.crowd < 0.35 ? "Quiet beach" : i.crowd < 0.7 ? "Busy beach" : "Packed beach"
-        // the menu bar already shows the time
-        let lines = [
-            "\(i.biomeName) · \(i.place)",
-            "\(Engine.lightName(i))  ·  \(i.weather)\(i.fireworks ? "  ·  Fireworks" : "")",
-            "Sunrise \(Engine.clockText(i.sunrise))  ·  Sunset \(Engine.clockText(i.sunset))  ·  \(crowd)  ·  \(tide)",
-        ]
-        return lines.joined(separator: "\n")
+        let crowd = i.crowd < 0.08 ? "Empty" : i.crowd < 0.35 ? "Quiet" : i.crowd < 0.7 ? "Busy" : "Packed"
+        let light = i.f < 0.5 ? i.from : i.to
+        // a clear or partly cloudy sky after dark shows the moon, not the sun
+        var sky = Engine.skySymbols[i.sky] ?? "sun.max"
+        if ["dusk", "night"].contains(light) { sky = sky == "sun.max" ? "moon.stars" : sky == "cloud.sun" ? "cloud.moon" : sky }
+        // the menu bar already shows the time. The time of day has words only: its sun would say the same as a clear sky's.
+        let chips = [Hud.Chip(symbol: nil, text: Engine.lightName(i)),
+                     Hud.Chip(symbol: sky, text: i.sky),
+                     Hud.Chip(symbol: "person.2", text: crowd),
+                     Hud.Chip(symbol: "water.waves", text: tide)]
+        return Hud(title: i.biomeName, subtitle: i.place, chips: chips)
     }
 
     // MARK: - GPU buffers
@@ -254,9 +246,9 @@ final class Engine: @unchecked Sendable {
         if let d = drawable { cb.present(d) }
         cb.commit()
         lastCommand = cb
-        return Frame(width: w, height: h, hud: wantHud ? hudText(info) : nil,
+        return Frame(width: w, height: h, hud: wantHud ? hud(info) : nil,
                      place: "\(info.biomeName) · \(info.place)",
-                     conditions: "\(info.weather)  ·  \(Engine.lightName(info))  ·  Sunset \(Engine.clockText(info.sunset))")
+                     conditions: "\(Engine.lightName(info))  ·  \(info.sky)")
     }
 
     /// For checks: draw the frame into a texture and wait for it.

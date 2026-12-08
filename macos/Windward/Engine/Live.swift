@@ -25,7 +25,20 @@ enum LiveMath {
 struct WeatherPlan {
     var key: String
     var bursts: [(Double, Double)] = []
-    struct At { var fog, clouds, rain, grey, dark, wind, crowd: Double }
+    struct At {
+        var fog, clouds, rain, grey, dark, wind, crowd: Double
+        /// The sky as it is at this hour, in a word or two and without a time of day ("Cloudy", not "Afternoon
+        /// clouds"), for the conditions card. Lightning starts at rain 1.2 (see `frame`).
+        var sky: String {
+            if rain > 1.2 { return "Storm" }
+            if rain > 0.15 { return "Rain" }
+            if fog > 0.3 { return "Fog" }
+            if grey >= 0.28 { return "Overcast" }
+            if clouds >= 0.5 { return "Cloudy" }
+            if clouds >= 0.15 { return "Partly cloudy" }
+            return "Clear"
+        }
+    }
     static let names = ["clear": "Clear", "clouds": "Afternoon clouds", "marine": "Morning fog", "overcast": "Overcast", "showers": "Passing showers", "storm": "Afternoon storm"]
     static let fromWeather = ["clear": "clear", "clouds": "clouds", "overcast": "overcast", "fog": "marine", "rain": "showers", "storm": "storm", "snow": "overcast"]
     var name: String { WeatherPlan.names[key] ?? "Clear" }
@@ -107,7 +120,7 @@ enum Daylight {
 /// One frame's summary, for the HUD and the GPU's uploads.
 struct LiveInfo {
     var hour: Double, from: String, to: String, f: Double
-    var biomeName: String, place: String, weather: String, next: String
+    var biomeName: String, place: String, weather: String, sky: String, next: String
     var sunrise: Double, sunset: Double, fireworks: Bool, crowd: Double, tide: Double
     var baseKey: String, wshKey: String
     var base: [UInt32], wshade: [UInt8]
@@ -322,7 +335,7 @@ final class LiveScene {
         want(next)
         for k in Array(cache.keys) where k != ka && k != kb && k != next && cache[k] !== primary { cache.removeValue(forKey: k) }
         building = building.filter { $0 == ka || $0 == kb || $0 == next }
-        return LiveInfo(hour: h, from: a, to: b, f: f, biomeName: s.B["name"].str ?? "", place: s.B["place"].str ?? "", weather: plan.name, next: next,
+        return LiveInfo(hour: h, from: a, to: b, f: f, biomeName: s.B["name"].str ?? "", place: s.B["place"].str ?? "", weather: plan.name, sky: wx.sky, next: next,
                         sunrise: sunrise, sunset: sunset, fireworks: fw, crowd: live.crowd, tide: live.tide,
                         baseKey: baseKey, wshKey: shKey, base: base, wshade: shadows, scene: s)
     }
