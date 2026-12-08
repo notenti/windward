@@ -257,7 +257,7 @@ extension Scene {
         // monkeypod: a wide, smooth, rounded umbrella
         case "monkeypod": lobedTree(X, Y, Num.round(range(8, 12) * TS), [RGB(56, 112, 54), RGB(78, 140, 66), RGB(118, 172, 88)], smooth: 1, h: 2.8)
         // kukui: the pale, silvery green that picks it out on any hillside
-        case "kukui": lobedTree(X, Y, Num.round(range(4, 7) * TS), [RGB(118, 146, 98), RGB(150, 178, 126), RGB(196, 212, 166)], lobes: 2, h: 2.2)
+        case "kukui": lobedTree(X, Y, Num.round(range(4, 7) * TS), [RGB(100, 134, 86), RGB(134, 166, 110), RGB(174, 198, 144)], lobes: 2, h: 2.2)
         // wiliwili: sparse and pale, dotted with coral-orange flowers
         case "wiliwili": lobedTree(X, Y, Num.round(range(3, 5) * TS), [RGB(116, 132, 80), RGB(146, 160, 100), RGB(182, 190, 132)], lobes: 2, lacy: 0.35,
                                    flecks: [RGB(234, 108, 58), RGB(242, 140, 70)], fleckP: 0.16, h: 1.8)

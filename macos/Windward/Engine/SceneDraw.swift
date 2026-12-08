@@ -98,7 +98,7 @@ enum GU: Int, CaseIterable {
          wc0R, wc0G, wc0B, cloudAmt, fogAmt, cWind, fWind, svx, svy, cTW, ctw, cth, cpad, fTW, ftw, fth, fpad,
          gradeOn, grey, dark, m0, m1, m2, a0, a1, a2, lightning, crestGlow, fireworks,
          fogR, fogG, fogB, rainCount, rainA, sheenBase, sheenPath, sheenR, sheenG, sheenB,
-         sm0, sm1, sm2, sa0, sa1, sa2, shadeK, illum, flick, rim, rimDx, rimDy, warm, warmR, warmG, warmB
+         sm0, sm1, sm2, sa0, sa1, sa2, shadeK, illum, flick, rim, rimDx, rimDy, warm, warmR, warmG, warmB, leafT, leafAmt
     static var names: [String] { allCases.map { "\($0)" } }
 }
 
@@ -368,6 +368,8 @@ extension Scene {
         u(.waveOff, Num.modP(wv, waveP)); u(.waveSet, (wv / waveP).rounded(.down))
         u(.s09, Num.modP(t * 0.9, TAU)); u(.s21, Num.modP(t * 2.1, TAU)); u(.s26, Num.modP(t * 2.6, TAU)); u(.tf2, tf2); u(.sparkT, Num.modP(t * 0.6, 65536))
         u(.swT, swT); u(.wcOn, wcOn ? 1 : 0); u(.wcP, wcP)
+        // leaves stirring in the wind: always a little, more on a breezy day, none under snow
+        u(.leafT, Num.modP(t, 65536)); u(.leafAmt, (WX["snowCover"].num ?? 0) > 0 ? 0 : 0.15 + 0.3 * Colour.clamp(live.wind, 0, 1))
         // the glitter path: sunlight (or moonlight) glitters where the water reflects it, a patch toward the
         // sun, round and overhead at midday, drawn out longer and narrower toward the sun as it sinks
         let svLen = (SVd.x * SVd.x + SVd.y * SVd.y).squareRoot(), low = Colour.clamp((svLen - 3) / 6.5, 0, 1)

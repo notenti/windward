@@ -20,6 +20,9 @@ extension Scene {
         var wIdx: [Int32] = [], wDn: [Float] = []
         let sbType = B["seabed"][0].str ?? "", sbC = Colour.hex(B["seabed"][1].str ?? "#000000"), sbAmt = B["seabed"][2].num ?? 0
         let WHITE = Colour.WHITE, BLACK = Colour.BLACK
+        // how far each reef pixel is inside its reef, and each other one from the nearest reef
+        let hasReef = isReef.contains(1)
+        let reefIn = hasReef ? chamfer(isReef) : [], reefOut = hasReef ? chamfer(isReef.map { $0 == 0 ? 1 : 0 }) : []
         for y in 0..<H { for x in 0..<W {
             let i = y * W + x
             if T[i] != 0 { continue }
@@ -57,12 +60,31 @@ extension Scene {
                     }
                 }
             }
-            if isReef[i] != 0 {
-                let rn = Noise.vnoise(xd * 0.3 / FQ, yd * 0.3 / FQ, sd + 142)
-                c = Colour.mix(c, sbC, rn > 0.5 ? 0.62 : rn > 0.32 ? 0.42 : 0.22)
-                if Noise.hash2(xd, yd, sd + 143) < 0.05 { c = Colour.mix(c, RGB(214, 200, 160), 0.35) }
+            if hasReef && isReef[i] != 0 {
+                // a reef flat sits just under the surface: the water over it is shallower and brighter toward its
+                // middle, with coral heads darker and greener in it, the odd sandy pocket, and a dithered edge
+                // where it drops away to the deeper water around it
+                let e = Colour.clamp(Double(reefIn[i]) / (6 * FQ), 0, 1), bz = Colour.bayI(x, y)
+                let flat = e * 0.8 > bz ? Colour.mix(WC[3], WC[2], 0.45) : WC[3]
+                let rn = Noise.vnoise(xd * 0.2 / FQ, yd * 0.2 / FQ, sd + 142) + (Noise.hash2(xd, yd, sd + 149) - 0.5) * 0.08
+                var rf = rn > 0.56 ? Colour.mix(flat, sbC, 0.6) : rn > 0.42 ? Colour.mix(flat, sbC, bz < 0.5 ? 0.4 : 0.22) : flat
+                if Noise.hash2(xd, yd, sd + 143) < 0.025 { rf = Colour.mix(rf, RGB(214, 200, 160), 0.3) }
+                c = 0.35 + e > bz * 1.3 ? rf : Colour.mix(c, rf, 0.5)
+            } else if hasReef && reefOut[i] < Float(4 * FQ) {
+                // the water shelving up to it
+                let k = 1 - Double(reefOut[i]) / (4 * FQ)
+                if k * 0.8 > Colour.bayI(x, y) { c = Colour.mix(c, WC[3], 0.35) }
             }
-            if site != nil && isRiv[i] != 0 { let n2 = Noise.vnoise(xd * 0.2, yd * 0.2, sd + 144); c = n2 > 0.6 ? RGB(92, 140, 128) : RGB(74, 120, 112) }
+            if site != nil && isRiv[i] != 0 {
+                // fresh water: a stream or a pond, sandy and shallow at its banks and deeper down its middle,
+                // with the odd slow ripple along it, and a little mud where it meets the land
+                let FR = [RGB(128, 150, 112), RGB(92, 142, 124), RGB(66, 120, 116), RGB(52, 102, 106)]
+                let f = Colour.clamp(Double(dist[i]) / (7 * FQ), 0, 2.99), lo = Int(f)
+                c = f - Double(lo) > Colour.bayI(x, y) ? FR[lo + 1] : FR[lo]
+                let rp = Noise.vnoise(xd * 0.12, yd * 0.45, sd + 144)
+                if rp > 0.68 && Noise.hash2(xd, yd, sd + 148) < 0.35 { c = Colour.mix(c, WHITE, 0.14) }
+                if dist[i] < 1.5 { c = Colour.mix(c, RGB(104, 92, 64), 0.35) }
+            }
             if nearBerg[i] != 0 { c = Colour.mix(c, RGB(176, 226, 236), 0.45) }
             base[i] = Colour.pack(c)
         } }
@@ -136,7 +158,9 @@ extension Scene {
                 // inland scrub on a real site: kiawe and grass, no beach-hedge flowers
                 let n = Noise.vnoise(xd * 0.3, yd * 0.3, sd + 20) + Noise.hash2(xd, yd, sd + 21) * 0.2, d = Noise.vnoise(xd * 0.08, yd * 0.08, sd + 157)
                 c = n < 0.45 ? vegC[0] : n < 0.95 ? vegC[1] : vegC[2]
-                if d < 0.35 { c = Colour.mix(c, backC[0], 0.55) }
+                // drier ground showing through, thinning into the green over a dithered band rather than a hard edge
+                let dry = Colour.clamp((0.38 - d) / 0.08, 0, 1)
+                if dry > Colour.bayI(x, y) && Noise.hash2(xd, yd, sd + 158) > 0.18 { c = Colour.mix(c, backC[0], 0.2 + 0.2 * dry) }
             } else if t == 3 {
                 let st = vegStyle
                 let n = Noise.vnoise(xd * 0.5, yd * 0.5, sd + 20) + Noise.hash2(xd, yd, sd + 21) * 0.25
@@ -165,7 +189,10 @@ extension Scene {
                 let st = backStyle
                 if st == "urban" {
                     let n = Noise.vnoise(xd * 0.16, yd * 0.16, sd + 29), hh = Noise.hash2(xd, yd, sd + 146)
-                    c = n > 0.52 ? (hh < 0.35 ? backC[2] : backC[1]) : (hh < 0.06 ? Colour.mix(backC[0], BLACK, 0.08) : backC[0])
+                    // planted green and bare ground, meeting over a dithered band
+                    let g = Colour.clamp((n - 0.4) / 0.1, 0, 1)
+                    c = g > Colour.bayI(x, y) ? (hh < 0.35 ? backC[2] : backC[1]) : (hh < 0.06 ? Colour.mix(backC[0], BLACK, 0.08) : backC[0])
+                    if g > 0 && g < 1 && hh > 0.5 { c = Colour.mix(c, backC[1], 0.3) }
                 } else if st == "yards" {
                     let n = Noise.vnoise(xd * 0.28, yd * 0.28, sd + 29)
                     c = n < 0.33 ? backC[2] : n < 0.72 ? backC[0] : backC[1]

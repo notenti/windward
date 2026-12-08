@@ -368,7 +368,7 @@
       "headland": [0,0],
       "rock": {"style":"lava","c":["#2e2826","#4a403c","#181412"],"veg":"#7a8a44"},
       "veg": {"style":"naupaka","c":["#1f5a35","#2f7a43","#4f9a52"]},
-      "back": {"style":"urban","c":["#c4bcaa","#5aa64e","#3a7a3a"]},
+      "back": {"style":"urban","c":["#b4ad86","#5aa64e","#3a7a3a"]},
       "path": null,
       "trees": {"edge":["palm",5],"broad":["#2f6a3a","#3f8a48","#64a858"]},
       "siteTrees": {"lawn":[["palm",9],["bougainvillea",4],["broad",2],["monkeypod",0.4]],"land":[["palm",8],["broad",3],["bougainvillea",2]]},

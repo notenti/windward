@@ -7,7 +7,7 @@
 // run web/check.sh, which compares the two pixel for pixel, and set the hash below to the new Windward.metal's.
 // CI fails while it names an older one.
 //
-// ported-from Windward.metal sha256 3f8163ddde16e9da24f6ec77141e988335465f9479a6c5931883447e8dda48ec
+// ported-from Windward.metal sha256 8899367c1ae7ed3109f264a0ba9ed9b87ac66c0395c4b958a1b3a1cd05fa4927
 
 @group(0) @binding(0) var<storage, read> M: array<u32>;
 @group(0) @binding(1) var<storage, read> O: array<u32, 32>;
@@ -172,7 +172,13 @@ fn windwardKernel(@builtin(global_invocation_id) gid: vec3u) {
     if (overS != 0u || canopy != 0u) { shadowK = 0.0; }
     if (overS != 0u) { c = unpackc(overS); }
     c = over(c, Lmid);
-    if (canopy != 0u) { c = unpackc(canopy); }
+    if (canopy != 0u) {
+        c = unpackc(canopy);
+        let lt = U(U_leafT);
+        let gust = sin(f32(x) * 0.045 + f32(y) * 0.02 - lt * 0.9) * 0.6 + sin(f32(x) * 0.013 - f32(y) * 0.031 - lt * 0.37) * 0.4;
+        let ls = lt * 1.3 + fract(f32(x) * 0.7548777 + f32(y) * 0.5698403); let lk = floor(ls);
+        if (gust > 0.25 && hash2(x, y, i32(lk) + 977) < U(U_leafAmt) * (gust - 0.25)) { c = mixP(c, min(vec3f(255.0), c * 1.22 + vec3f(14.0, 16.0, 8.0)), 0.55 * sin((ls - lk) * PI)); }
+    }
     for (var k = w(22u, i); k < w(22u, i + 1); k++) {
         let p = wu(23u, k);
         let ib = p * 5u;
