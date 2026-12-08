@@ -24,12 +24,41 @@
 <link rel="canonical" href="https://windward.day/">
 <meta name="theme-color" content="#13498a">
 <link rel="icon" href="icon.png">
+<script>
+// Before anything paints: where the live beach will run (live.js's canRun, the same test), nothing but the real
+// scene is shown, so the sea waits in the colour of the visitor's hour until it fades in. Elsewhere the first
+// still is fetched at once.
+(() => {
+  const live = "gpu" in navigator && "transferControlToOffscreen" in HTMLCanvasElement.prototype
+    && !matchMedia("(prefers-reduced-motion: reduce)").matches
+    && matchMedia("(min-width: 700px) and (pointer: fine)").matches && !navigator.connection?.saveData;
+  const d = new Date(), hour = d.getHours() + d.getMinutes() / 60;
+  const day = Math.max(0, Math.min(1, (Math.cos((hour - 13) * Math.PI / 12) + .15) * 2)); // 0 at night, 1 by day
+  const sea = `rgb(${Math.round(9 + 11 * day)},${Math.round(25 + 48 * day)},${Math.round(48 + 87 * day)})`;
+  document.documentElement.style.setProperty("--sea", sea);
+  document.querySelector('meta[name="theme-color"]').content = sea;
+  if (!live) {
+    const l = Object.assign(document.createElement("link"), { rel: "preload", as: "image", href: "beaches/waikiki.png" });
+    l.fetchPriority = "high";
+    document.head.append(l);
+  }
+})();
+</script>
+<link rel="preload" as="font" type="font/woff2" href="fonts/pixelify-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/hanken-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/hanken-latin-ext.woff2" crossorigin>
 <link rel="modulepreload" href="live/live.js">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* One full-screen beach, rendered by the app's engine on WebGPU when available. */
+/* One beach, full screen. Where it can run, the beach itself, live (live/: the app's engine on WebGPU, built by
+   web/build.sh), today's at the visitor's own hour; it fades in over a sea of that hour's colour once it's running.
+   Elsewhere its still (beaches/*.png, 480x300 from tools/snapshot at half past noon, scaled up crisply). */
+/* Fonts served from here (fonts/, from Google Fonts, both SIL Open Font License), preloaded so the title never
+   swaps typefaces in front of the visitor. Both are variable: one file covers every weight. */
+@font-face{font-family:"Pixelify Sans";font-weight:400 700;font-display:swap;src:url(fonts/pixelify-latin.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:100 900;font-display:swap;src:url(fonts/hanken-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hanken Grotesk";font-weight:100 900;font-display:swap;src:url(fonts/hanken-latin-ext.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+A720-A7FF}
 :root{
   --ink:#fffaf0; --ink-dim:rgba(255,250,240,.8); --sea:#0d3566; --cream:#fdf3dc; --edge:#1b2a3a;
   --pixel:"Pixelify Sans",ui-monospace,monospace; --sans:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,sans-serif;
@@ -42,18 +71,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:3px solid var(--cream);outline-offset:3px}
 
 .beach{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;image-rendering:pixelated;image-rendering:crisp-edges}
+/* the live beach fades in once it's running; it leaves at once (for the stills, if it fails) */
+#live{opacity:0}
+#live.on{opacity:1;transition:opacity .5s ease-out}
 /* the sea at the top darkens a little more, for the words on it */
 .shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,30,62,.62) 0%,rgba(8,30,62,.28) 34%,rgba(8,30,62,0) 52%),linear-gradient(0deg,rgba(6,18,32,.45) 0%,rgba(6,18,32,0) 18%)}
 
 .top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px var(--gutter);z-index:2}
-.mark{display:flex;align-items:center;gap:10px;text-decoration:none;font:500 15px/1 var(--sans)}
+.mark{display:flex;align-items:center;gap:10px;text-decoration:none;font:500 15px/1 var(--sans);text-shadow:0 1px 2px rgba(4,20,44,.5)}
 .mark img{width:28px;height:28px}
-.gh{font:500 14px/1 var(--sans);color:var(--ink-dim);text-decoration:none}
+.gh{font:500 14px/1 var(--sans);color:var(--ink-dim);text-decoration:none;text-shadow:0 1px 2px rgba(4,20,44,.5)}
 .gh:hover{color:var(--ink)}
 
 .hero{position:fixed;left:var(--gutter);top:clamp(88px,16vh,170px);z-index:2;max-width:min(560px,86vw)}
 h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-shadow:0 .06em 0 rgba(4,20,44,.45)}
-.lede{margin-top:clamp(12px,1.6vw,20px);font:400 clamp(19px,1.7vw,24px)/1.35 var(--sans);color:var(--ink-dim)}
+.lede{margin-top:clamp(12px,1.6vw,20px);font:400 clamp(19px,1.7vw,24px)/1.35 var(--sans);color:var(--ink-dim);text-shadow:0 1px 3px rgba(4,20,44,.55)}
 
 /* the download: a chunky pixel button with a hard shadow */
 .get{margin-top:clamp(26px,3.4vw,40px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
@@ -63,13 +95,13 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 .dl svg{width:20px;height:20px;flex:none}
 .dl:hover{transform:translate(-2px,-2px);box-shadow:0 0 0 3px var(--edge),8px 8px 0 3px rgba(4,20,44,.55)}
 .dl:active{transform:translate(4px,4px);box-shadow:0 0 0 3px var(--edge),2px 2px 0 3px rgba(4,20,44,.55)}
-.req{font:400 14px/1.4 var(--sans);color:var(--ink-dim)}
+.req{font:500 14px/1.4 var(--sans);color:var(--ink);text-shadow:0 1px 2px rgba(4,20,44,.85),0 0 10px rgba(4,20,44,.6)}
 
 /* which beach this is, and the next one */
 .where{position:fixed;left:var(--gutter);bottom:max(20px,env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:6px}
-.where button{width:34px;height:34px;display:grid;place-items:center;font:600 18px/1 var(--pixel);color:var(--ink-dim)}
+.where button{width:34px;height:34px;display:grid;place-items:center;font:600 18px/1 var(--pixel);color:var(--ink-dim);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .where button:hover{color:var(--ink)}
-.name{min-width:15ch;font:500 15px/1.25 var(--sans);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.name{min-width:19ch;font:500 15px/1.25 var(--sans);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .name small{display:block;font-size:13px;color:var(--ink-dim)}
 
 @media (max-width:620px){
@@ -79,10 +111,9 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
 </style>
 </head>
 <body>
-<noscript><img class="beach" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward"></noscript>
+<noscript><img class="beach" src="beaches/waikiki.png" alt="Waikīkī Beach in Windward: people on the sand, surfers in the water, palms along the road"></noscript>
 <img class="beach" id="still" alt="" hidden>
-<canvas class="beach" id="live" aria-hidden="true" hidden></canvas>
-<canvas class="beach" id="ocean" width="240" height="150" aria-hidden="true" hidden></canvas>
+<canvas class="beach" id="live" aria-hidden="true"></canvas>
 <div class="shade"></div>
 
 <header class="top">
@@ -108,81 +139,11 @@ h1{font:600 clamp(56px,8.4vw,120px)/.9 var(--pixel);letter-spacing:.01em;text-sh
   <button id="next" aria-label="Next beach">›</button>
 </nav>
 
-<script>
-// Draw the opening water while the live engine loads on its worker.
-const revealBeach = (() => {
-  const ocean = document.getElementById("ocean");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const ctx = ocean.getContext("2d");
-  if (!ctx) return;
-
-  const { width, height } = ocean;
-  const frame = ctx.createImageData(width, height);
-  const date = new Date();
-  const hour = date.getHours() + date.getMinutes() / 60;
-  const sun = Math.cos((hour - 13) * Math.PI / 12);
-  const daylight = Math.max(0, Math.min(1, (sun + .15) * 2));
-  const red = 9 + 11 * daylight;
-  const green = 25 + 48 * daylight;
-  const blue = 48 + 87 * daylight;
-  const feather = 12;
-  const swellHeight = 6;
-  // Use the same ordered dither as the live shader to keep the reveal pixel-crisp.
-  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const edge = new Float32Array(width * height);
-  const swells = Float32Array.from({ length: width }, (_, x) => Math.sin(x / 36) * swellHeight);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const grain = (bayer[(y & 3) * 4 + (x & 3)] + .5) / 16;
-      edge[y * width + x] = y + swells[x] + grain * feather;
-    }
-  }
-
-  let lastFrame = 0, revealStart;
-  const start = performance.now();
-  function draw(now, front) {
-    const time = (now - start) / 1000;
-    for (let y = 0; y < height; y++) {
-      const depth = y / height;
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        const p = i * 4;
-        const swell = Math.sin(y / 6 + Math.sin(x / 28 + time * .25) * 1.5 - time * 1.4);
-        const ripples = Math.sin(x / 7 - y / 3 + time * 1.1);
-        const light = Math.floor(2 * swell + ripples + depth * 4)
-          + (swell > .78 && ripples > .25 ? 2 : 0);
-        frame.data[p] = red + light;
-        frame.data[p + 1] = green + light * 2;
-        frame.data[p + 2] = blue + light * 2;
-        frame.data[p + 3] = edge[i] < front ? 0 : 255;
-      }
-    }
-    ctx.putImageData(frame, 0, 0);
-  }
-  function animate(now) {
-    if (revealStart !== undefined) {
-      const progress = (now - revealStart) / 560;
-      if (progress >= 1) {
-        ocean.remove();
-        return;
-      }
-      draw(now, progress * (height + feather + 2 * swellHeight) - swellHeight);
-    } else if (now - lastFrame >= 1000 / 12) {
-      draw(now, -swellHeight);
-      lastFrame = now;
-    }
-    requestAnimationFrame(animate);
-  }
-  draw(start, -swellHeight);
-  ocean.hidden = false;
-  requestAnimationFrame(animate);
-  return () => { revealStart ??= performance.now(); };
-})();
-</script>
-
 <script type="module">
 import { startLive } from "./live/live.js";
-// Browse beaches with the buttons or arrow keys. Stills also advance every eight seconds.
+// Fourteen beaches, one at a time, with the arrows (and ← →). Live, a beach stays until the visitor moves on, as
+// the app does, and a new one comes straight in on the live canvas. As stills (no WebGPU, a phone, reduced motion,
+// Save-Data, or the live beach failing), they also go round on their own every eight seconds.
 const BEACHES = [
   ["waikiki", "Waikīkī Beach", "Honolulu · Oʻahu"], ["hanauma", "Hanauma Bay", "Southeast Oʻahu"],
   ["lanikai", "Lanikai Beach", "Windward Oʻahu"], ["kailua", "Kailua Beach", "Windward Oʻahu"],
@@ -193,42 +154,40 @@ const BEACHES = [
   ["makena", "Mākena · Big Beach", "South Maui"], ["hookipa", "Hoʻokipa", "North Shore · Maui"],
   ["waianapanapa", "Waiʻānapanapa", "Hāna Coast · Maui"],
 ];
-const nameEl = document.getElementById("name");
-const still = document.getElementById("still");
-const canvas = document.getElementById("live");
+const nameEl = document.getElementById("name"), still = document.getElementById("still"), canvas = document.getElementById("live");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let at = 0, timer, stillRequest = 0;
-let live = startLive(canvas, {
-  onReady(coast) {
-    if (BEACHES[at][0] !== coast) return;
-    canvas.hidden = false;
-    revealBeach?.();
-    label();
-  },
-  onFail() {
-    live = null;
-    canvas.hidden = true;
-    show(at);
-  },
-});
-const label = () => { const [, name, place] = BEACHES[at]; nameEl.innerHTML = `${name}<small>${place}</small>`; };
-function showStill(coast, name) {
-  const img = new Image(), request = ++stillRequest;
-  img.onload = () => {
-    if (request !== stillRequest) return;
-    still.src = img.src;
-    still.alt = `${name} in Windward`;
-    still.hidden = false;
-    revealBeach?.();
-    label();
-  };
-  img.src = `beaches/${coast}.png`;
+const wrap = (k) => (k + BEACHES.length) % BEACHES.length;
+let at = 0, timer, ask = 0;
+
+// each still fetched and decoded once, so a beach comes up the moment it's asked for
+const stills = new Map();
+function load(k) {
+  const coast = BEACHES[wrap(k)][0];
+  if (!stills.has(coast)) {
+    const img = new Image();
+    img.src = `beaches/${coast}.png`;
+    stills.set(coast, img.decode().then(() => img.src, () => img.src));
+  }
+  return stills.get(coast);
 }
+
+let live = startLive(canvas, {
+  // the first beach fades in; after that the canvas stays, each new beach drawn on it as soon as it's made
+  onReady(coast) { if (BEACHES[at][0] === coast) canvas.classList.add("on"); },
+  onFail() { live = null; canvas.classList.remove("on"); show(at); },
+});
+
+function label() { const [, name, place] = BEACHES[at]; nameEl.innerHTML = `${name}<small>${place}</small>`; }
 function show(k) {
-  at = (k + BEACHES.length) % BEACHES.length;
-  const [coast, name] = BEACHES[at];
-  if (live) live.show(coast);
-  else showStill(coast, name);
+  at = wrap(k);
+  const [coast, name] = BEACHES[at], mine = ++ask;
+  label();
+  if (live) { live.show(coast); return; }
+  load(at).then((src) => {
+    if (mine !== ask) return; // a later click asked for another beach
+    still.src = src; still.alt = `${name} in Windward`; still.hidden = false;
+    load(at + 1); load(at - 1); // the neighbours, ready
+  });
   schedule();
 }
 function schedule() {
@@ -237,7 +196,11 @@ function schedule() {
 }
 document.getElementById("next").onclick = () => show(at + 1);
 document.getElementById("prev").onclick = () => show(at - 1);
-addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(at + 1); if (e.key === "ArrowLeft") show(at - 1); });
+addEventListener("keydown", (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowRight") show(at + 1);
+  if (e.key === "ArrowLeft") show(at - 1);
+});
 document.addEventListener("visibilitychange", () => { live?.visible(!document.hidden); document.hidden ? clearTimeout(timer) : schedule(); });
 live?.visible(!document.hidden);
 show(0);

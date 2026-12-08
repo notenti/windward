@@ -5,9 +5,12 @@
 // The page says:  { canvas, W, H }  once, then  { coast }  to show a beach and  { visible }  as it hides and shows.
 // It hears:       { ready: coast }  once a beach's first frame is up, or  { failed: why }.
 
-const FPS = 12;
+const FPS = 12, FRAME = 1000 / FPS;
+// Frames go out on the display's own refresh (a worker's requestAnimationFrame) at an even 12 a second, so each
+// one is held for the same number of screen refreshes. Without it, setTimeout's frames land unevenly: choppy.
+const raf = self.requestAnimationFrame?.bind(self);
 let x, mem, nU, unames, device, pipe, rpipe, ctx, tex, Obuf, RG, W, H;
-let coast = null, visible = true, timer = 0, failed = false;
+let coast = null, visible = true, timer = 0, failed = false, due = 0;
 
 // just enough WASI for an engine that reads no files and prints nothing
 const wasi = new Proxy({
@@ -30,7 +33,7 @@ const wasi = new Proxy({
 
 const enc = new TextEncoder();
 function str(s) { const b = enc.encode(s); new Uint8Array(mem.buffer, x.ww_strbuf(), 256).set(b.subarray(0, 256)); return Math.min(256, b.length); }
-function fail(why) { if (failed) return; failed = true; clearTimeout(timer); postMessage({ failed: String(why) }); }
+function fail(why) { if (failed) return; failed = true; stop(); postMessage({ failed: String(why) }); }
 
 async function start(canvas) {
   if (!navigator.gpu) throw new Error("no WebGPU");
@@ -135,32 +138,47 @@ function step() {
   draw();
   return true;
 }
-function tick() {
+function stop() { if (raf) cancelAnimationFrame(timer); else clearTimeout(timer); timer = 0; }
+function run() { if (!timer && !failed && visible && coast) { due = 0; timer = raf ? raf(tick) : setTimeout(tick, 0); } }
+function tick(now = performance.now()) {
   timer = 0;
   if (failed || !visible || !coast) return;
   try {
-    const t = performance.now();
-    // one background job (a scene for the next time of day, the sun's moved shadows) between frames
-    x.ww_drain(1);
+    if (raf && now < due - 2) { timer = raf(tick); return; } // not this refresh: the frame before is still showing
     step();
-    timer = setTimeout(tick, Math.max(0, 1000 / FPS - (performance.now() - t)));
+    due = due && now - due < FRAME ? due + FRAME : now + FRAME; // on the beat; after a stall, a new beat
+    // then one background job (a scene for the next time of day, the sun's moved shadows) in the time before
+    // the next frame, never in front of a frame
+    if (x.ww_queued()) x.ww_drain(1);
+    timer = raf ? raf(tick) : setTimeout(tick, Math.max(0, due - performance.now()));
   } catch (e) { fail(e); }
+}
+
+// Before a beach moves: the jobs a new scene queues (its shadows, its next scenes) are done all at once, so they
+// don't hold up its first seconds' frames. The first beach is still hidden; a later one holds its first frame
+// meanwhile (a tenth to a quarter of a second). A second and a half at most.
+function warm() {
+  const until = performance.now() + 1500;
+  while (x.ww_queued() && performance.now() < until) x.ww_drain(1);
 }
 
 async function show(k) {
   coast = k;
+  stop();
   // the day's beach, as the app picks it with "a new beach every day"
   x.ww_scene(str(k), x.ww_daykey(Date.now() / 1000), W, H);
   if (!step()) throw new Error("no frame");
+  warm();
+  if (!step()) throw new Error("no frame");
   await device.queue.onSubmittedWorkDone();
   if (coast === k) postMessage({ ready: k });
-  if (!timer) tick();
+  run();
 }
 
 // For web/check: a frame made as tools/snapshot makes one (3 s of animation in 100 ms steps, the background work
 // done between them, at a set moment, hour and weather), read back as RGBA bytes to set against the app's.
 async function check({ coast: k, seed, unix, hour, weather }) {
-  coast = null; clearTimeout(timer); timer = 0;
+  coast = null; stop();
   x.ww_weather(str(weather || ""));
   x.ww_scene(str(k), seed, W, H);
   // drawn every step, as the page does, so the last frame on the GPU is made of each frame's changes alone
@@ -181,7 +199,7 @@ onmessage = async ({ data }) => {
   try {
     if (data.canvas) { W = data.W; H = data.H; started = start(data.canvas); await started; return; }
     if (data.check) { await started; const px = await check(data.check); postMessage({ checked: px }, [px.buffer]); return; }
-    if ("visible" in data) { visible = data.visible; if (visible && !timer && coast && !failed) tick(); return; }
+    if ("visible" in data) { visible = data.visible; if (visible) run(); else stop(); return; }
     if (data.coast && started) {
       wanted = data;
       await started;
