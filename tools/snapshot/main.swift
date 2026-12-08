@@ -80,7 +80,7 @@ func save(_ path: String) {
     guard let dst = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { print("can't write \(url.path)"); exit(1) }
     CGImageDestinationAddImage(dst, ctx.makeImage()!, nil)
     CGImageDestinationFinalize(dst)
-    print("\(url.path): \(frame?.hud?.replacingOccurrences(of: "\n", with: " · ") ?? "")")
+    print("\(url.path): \(frame.map { "\($0.place) · \($0.conditions)" } ?? "")")
 }
 let settle = Double(opt["settle"]!) ?? 3
 // --trace 1 prints each happening as it starts and ends, with the frame it's in
@@ -89,8 +89,8 @@ if opt["trace"] == "1" { Happenings.trace = { print(String(format: "frame %04d  
 for (n, h) in hours.enumerated() {
     frameNo = n
     Engine.queue.sync { engine.set(["hour": h]) }
-    // --force kind: ask for one of that kind of happening every minute and a half of animation (for a look at it)
-    if let f = opt["force"], Int(now / 90_000) != Int((now - stepMs) / 90_000) { Happenings.force = f }
+    // --force kind: ask for one of that kind of happening at the start and every minute and a half of animation (for a look at it)
+    if let f = opt["force"], n == 0 || Int(now / 90_000) != Int((now - stepMs) / 90_000) { Happenings.force = f }
     draw(n == 0 ? max(settle, 3) : min(settle, 0.6))
     save(opt["hours"] == nil ? opt["out"]! : (opt["out"]! as NSString).appendingPathComponent(String(format: "%04d.png", n)))
 }

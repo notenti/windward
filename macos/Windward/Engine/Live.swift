@@ -108,12 +108,22 @@ enum Daylight {
         let phase = Num.modP(days / 29.530589, 1)
         return (1 - cos(phase * 2 * Double.pi)) / 2
     }
-    /// fireworks over the water: Friday and Saturday nights at nine, and New Year's midnight
-    static func fireworksOn(_ date: Date, _ h: Double) -> Bool {
-        let c = Calendar.current.dateComponents([.month, .day, .weekday], from: date)
+    /// fireworks over the water: Friday and Saturday nights at nine (or when and where the coast says, its
+    /// "fireworks": { "days": [0–6, Sunday 0], "at": hour, "for": hours, "x": where along the view they go up }),
+    /// and New Year's midnight
+    static func fireworksOn(_ date: Date, _ h: Double, _ spec: JValue = .null) -> Bool {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
         let nye = (c.month == 12 && c.day == 31 && h >= 23.9) || (c.month == 1 && c.day == 1 && h < 0.3)
-        let dow = (c.weekday ?? 1) - 1 // Sunday is 0
-        return nye || ((dow == 5 || dow == 6) && h >= 21 && h < 21.3)
+        if nye { return true }
+        guard let until = showIn(date, h, spec) else { return false }
+        return until <= 0 && -until < spec["for"].or(0.3)
+    }
+    /// hours until tonight's fireworks start (less than 0 once they have), if there are any today
+    static func showIn(_ date: Date, _ h: Double, _ spec: JValue = .null) -> Double? {
+        let dow = Calendar.current.component(.weekday, from: date) - 1 // Sunday is 0
+        let listed = spec["days"].array.compactMap { $0.num.map { Int($0) } }, days = listed.isEmpty ? [5, 6] : listed
+        guard days.contains(dow) else { return nil }
+        return spec["at"].or(21) - h
     }
 }
 
@@ -293,6 +303,10 @@ final class LiveScene {
         var live = LiveInputs()
         live.hour = h
         live.month = Calendar.current.component(.month, from: date)
+        live.weekday = Calendar.current.component(.weekday, from: date) - 1
+        // tonight's fireworks, if any (for the people who come down to watch)
+        let show = EngineData.biomes[biome]["fireworks"]
+        live.showIn = opts.fireworks ? Daylight.showIn(date, h, show) ?? .nan : .nan
         // the light changes over minutes, so it moves in steps well under one colour level
         live.gradeMul = q3(mix3(TA.mul, TB.mul, f), 2048); live.gradeAdd = q3(mix3(TA.add, TB.add, f), 16)
         live.shadeMul = q3(mix3(TA.shMul, TB.shMul, f), 2048); live.shadeAdd = q3(mix3(TA.shAdd, TB.shAdd, f), 16)
@@ -309,9 +323,14 @@ final class LiveScene {
         let sheenK = 1 - 0.85 * min(1, wx.grey * 2.5 + wx.rain)
         live.sheenBase = q(lerp(TA.sheen.x, TB.sheen.x, f) * sheenK, 2048); live.sheenPath = q(lerp(TA.sheen.y, TB.sheen.y, f) * sheenK * lerp(1, 1.3 * moon, nightW), 2048)
         live.lights = lights
+        // a beach with opening hours ("hours": [opens, closes], "closed": days of the week, Sunday 0) has nobody
+        // on it outside them: the last ones out in the half hour before it shuts
+        let hrs = EngineData.biomes[biome]["hours"].array.compactMap { $0.num }
+        let shutToday = EngineData.biomes[biome]["closed"].array.compactMap { $0.num.map { Int($0) } }.contains(live.weekday)
+        let open = shutToday ? 0 : hrs.count == 2 ? S(hrs[0] - 0.1, hrs[0] + 0.5, h) * (1 - S(hrs[1] - 0.5, hrs[1], h)) : 1
         // (a few early birds once it's light, and nobody left on the sand after dark)
-        live.crowd = clamp((0.04 * (1 - lights) + 0.96 * day) * wx.crowd, 0, 1)
-        live.walkers = clamp((0.12 + 0.88 * max(0.7 * day, bump(h, max(7.2, sunrise + 0.6), 1.1), bump(h, sunset - 0.2, 1.0))) * max(0.3, wx.crowd), 0, 1)
+        live.crowd = clamp((0.04 * (1 - lights) + 0.96 * day) * wx.crowd * open, 0, 1)
+        live.walkers = clamp((0.12 + 0.88 * max(0.7 * day, bump(h, max(7.2, sunrise + 0.6), 1.1), bump(h, sunset - 0.2, 1.0))) * max(0.3, wx.crowd) * max(open, hrs.count == 2 ? 0.05 : 1), 0, 1)
         live.surfers = clamp(max(bump(h, sunrise + 1.2, 1.3), bump(h, min(17, sunset - 1), 1.6), 0.35 * day) * max(0.2, wx.crowd), 0, 1)
         live.tide = sin(absH / 12.42 * Double.pi * 2 + LiveMath.hash(opts.seed, 7) * 6.28)
         live.wind = clamp(0.15 + 0.55 * S(11, 15, h) * (1 - S(18, 21, h)) + wx.wind, 0, 1)
@@ -324,12 +343,12 @@ final class LiveScene {
         live.wshade = shadows
         s.draw(tAnim, live, gp)
         // fireworks add light, so they go into a layer the shader adds on top; cleared while they last
-        let fw = opts.fireworks && Daylight.fireworksOn(date, h) && lights > 0.6
+        let fw = opts.fireworks && Daylight.fireworksOn(date, h, show) && lights > 0.6
         let N = opts.W * opts.H
         if fireworksUsed { fireworksBuf.update(repeating: 0, count: N) }
         fireworksUsed = fw
         gp.U[GU.fireworks.rawValue] = fw ? 1 : 0
-        if fw { LiveScene.fireworks(fireworksBuf, opts.W, opts.H, s.shore, tAnim) }
+        if fw { LiveScene.fireworks(fireworksBuf, opts.W, opts.H, s.shore, tAnim, at: show["x"].num) }
         // keep only the scenes we need now and next, build the next one ahead of time
         let (ka, kb, _) = keyframes(h), next = keyframes(Num.mod(h + 1.2, 24)).1
         want(next)
@@ -342,7 +361,8 @@ final class LiveScene {
 
     static let FW: [RGB] = [RGB(255, 90, 90), RGB(255, 210, 90), RGB(120, 220, 255), RGB(190, 130, 255), RGB(140, 255, 160), RGB(255, 255, 255), RGB(255, 150, 60)]
     /// bursts of light, added on top of the frame
-    static func fireworks(_ out: UnsafeMutablePointer<UInt32>, _ W: Int, _ H: Int, _ shore: [Float], _ tAnim: Double) {
+    /// (all along the view, or, `at` a place along it, from a barge off the shore there)
+    static func fireworks(_ out: UnsafeMutablePointer<UInt32>, _ W: Int, _ H: Int, _ shore: [Float], _ tAnim: Double, at: Double? = nil) {
         let Wd = Double(W), Hd = Double(H)
         func add(_ x0: Double, _ y0: Double, _ c: RGB, _ a: Double) {
             let x = Num.round(x0), y = Num.round(y0)
@@ -358,7 +378,7 @@ final class LiveScene {
             for j in 0..<2 {
                 let J = Double(j)
                 if hash(slot, 50 + J) < 0.35 && j == 1 { continue }
-                let x = (0.08 + 0.84 * hash(slot, 60 + J)) * Wd, sy = Double(shore[Int(max(0, min(Wd - 1, Num.round(x))))]), y = sy - Hd * (0.08 + 0.2 * hash(slot, 70 + J))
+                let x = (at.map { $0 - 0.1 + 0.2 * hash(slot, 60 + J) } ?? (0.08 + 0.84 * hash(slot, 60 + J))) * Wd, sy = Double(shore[Int(max(0, min(Wd - 1, Num.round(x))))]), y = sy - Hd * (0.08 + 0.2 * hash(slot, 70 + J))
                 let c = FW[Int((hash(slot, 80 + J) * Double(FW.count)).rounded(.down))], c2 = FW[Int((hash(slot, 90 + J) * Double(FW.count)).rounded(.down))]
                 let R = (20 + 18 * hash(slot, 100 + J)) * sc
                 let e = 1 - pow(1 - age, 3), fade = 1 - pow(age, 1.6), n = 40
